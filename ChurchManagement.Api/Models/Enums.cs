@@ -1,0 +1,10 @@
+namespace ChurchManagement.Api.Models;
+
+public enum Gender { Male, Female }
+public enum MaritalStatus { Single, Married, Divorced, Widowed }
+public enum MembershipStatus { Visitor, Active, Inactive, Transferred, Deceased }
+public enum HouseholdRole { Head, Spouse, Child, Other }
+public enum MinistryRole { Leader, Assistant, Volunteer }
+public enum GatheringType { SundayService, Midweek, Prayer, Youth, Special }
+public enum GivingBatchStatus { Open, Closed }
+public enum PaymentMethod { Cash, MobileMoney, Cheque, BankTransfer, Card }

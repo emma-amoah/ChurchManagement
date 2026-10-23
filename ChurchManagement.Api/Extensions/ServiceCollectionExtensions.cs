@@ -1,0 +1,171 @@
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Asp.Versioning;
+using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Data;
+using ChurchManagement.Api.Models.Entities;
+using ChurchManagement.Api.Middleware;
+using ChurchManagement.Api.Services;
+using ChurchManagement.Api.Services.Email;
+using ChurchManagement.Api.Services.Storage;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+
+namespace ChurchManagement.Api.Extensions;
+
+public static class ServiceCollectionExtensions
+{
+    // Strongly typed options that are validated when the app starts: a bad config stops the app immediately
+    public static IServiceCollection AddValidatedOptions(this IServiceCollection services, IConfiguration config)
+    {
+        services.AddOptions<JwtOptions>().Bind(config.GetSection(JwtOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<EmailOptions>().Bind(config.GetSection(EmailOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<SeedOptions>().Bind(config.GetSection(SeedOptions.SectionName));
+        services.AddOptions<StorageOptions>().Bind(config.GetSection(StorageOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+        return services;
+    }
+
+    public static IServiceCollection AddPersistence(this IServiceCollection services, IConfiguration config)
+    {
+        var connectionString = config.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new InvalidOperationException(
+                "ConnectionStrings:DefaultConnection is not set. Use user-secrets or an environment variable (see README).");
+
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddSingleton(TimeProvider.System);
+
+        services.AddDbContext<AppDbContext>(o => o.UseSqlServer(connectionString));
+        services.AddHostedService<DatabaseInitializer>();
+        return services;
+    }
+
+    public static IServiceCollection AddIdentityAndJwt(this IServiceCollection services)
+    {
+        services.AddIdentityCore<ApplicationUser>(o =>
+            {
+                o.User.RequireUniqueEmail = true;
+
+                o.Password.RequiredLength = 10;
+                o.Password.RequireDigit = true;
+                o.Password.RequireLowercase = true;
+                o.Password.RequireUppercase = true;
+                o.Password.RequireNonAlphanumeric = true;
+
+                o.Lockout.AllowedForNewUsers = true;
+                o.Lockout.MaxFailedAccessAttempts = 5;
+                o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            })
+            .AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddDefaultTokenProviders();
+
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+
+        // Configured from the already-validated JwtOptions, so the key never lives in code.
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<JwtOptions>>((bearer, jwtOptions) =>
+            {
+                var jwt = jwtOptions.Value;
+                bearer.MapInboundClaims = false; // keep "sub" and "role" as written
+                bearer.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidIssuer = jwt.Issuer,
+                    ValidateAudience = true,
+                    ValidAudience = jwt.Audience,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
+                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.FromSeconds(30),
+                    NameClaimType = "name",
+                    RoleClaimType = "role"
+                };
+            });
+
+        services.AddAuthorization(Policies.Register);
+        return services;
+    }
+
+    public static IServiceCollection AddApplicationServices(this IServiceCollection services)
+    {
+        services.AddScoped<ITokenService, TokenService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IEmailSender, FileEmailSender>();
+        services.AddScoped<IUserNameLookup, UserNameLookup>();
+        services.AddScoped<IFileStorage, LocalFileStorage>();
+        services.AddScoped<IMemberService, MemberService>();
+        services.AddScoped<IHouseholdService, HouseholdService>();
+        services.AddScoped<IMinistryService, MinistryService>();
+        services.AddScoped<IGatheringService, GatheringService>();
+        services.AddScoped<IGivingService, GivingService>();
+        services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<IAuthorizationHandler, MinistryManagerHandler>();
+        return services;
+    }
+
+    public static IServiceCollection AddApiBasics(this IServiceCollection services, IConfiguration config)
+    {
+        // Enums travel as readable strings ("Male"), not numbers.
+        services.AddControllers()
+            .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+        services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx =>
+        {
+            ctx.ProblemDetails.Extensions["traceId"] = ctx.HttpContext.TraceIdentifier;
+            if (ctx.HttpContext.Items[CorrelationIdMiddleware.HeaderName] is string correlationId)
+                ctx.ProblemDetails.Extensions["correlationId"] = correlationId;
+        });
+        services.AddExceptionHandler<GlobalExceptionHandler>();
+
+        services.AddApiVersioning(o =>
+            {
+                o.DefaultApiVersion = new ApiVersion(1, 0);
+                o.AssumeDefaultVersionWhenUnspecified = true;
+                o.ReportApiVersions = true;
+                o.ApiVersionReader = new UrlSegmentApiVersionReader();
+            })
+            .AddMvc()
+            .AddApiExplorer(o =>
+            {
+                o.GroupNameFormat = "'v'VVV";
+                o.SubstituteApiVersionInUrl = true;
+            });
+
+        // CORS: only the origins listed in configuration. Never AllowAnyOrigin.
+        var origins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        services.AddCors(o => o.AddPolicy("Frontend", p =>
+        {
+            if (origins.Length > 0)
+                p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod();
+        }));
+
+        // Brute-force protection on the auth endpoints.
+        var permits = config.GetValue("RateLimiting:AuthPermitPerMinute", 10);
+        services.AddRateLimiter(o =>
+        {
+            o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            o.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(
+                http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = permits,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                }));
+        });
+
+        services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database", tags: ["ready"]);
+        return services;
+    }
+}

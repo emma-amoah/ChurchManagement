@@ -1,0 +1,35 @@
+# Application configuration
+/ChurchManagement.API/appsettings.json
+/ChurchManagement.API/appsettings.Development.json
+/ChurchManagement.API/output
+
+# Build artifacts
+bin/
+obj/
+
+# IDE and editor-specific files
+/.vs/
+/.vscode/
+/_ReSharper.Caches/
+/.idea/
+/*.iml
+
+# NuGet Packages
+/packages/
+project.lock.json
+*.nupkg
+*.snupkg
+
+# User-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Log files
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+

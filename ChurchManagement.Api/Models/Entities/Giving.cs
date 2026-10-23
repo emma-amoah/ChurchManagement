@@ -1,0 +1,49 @@
+namespace ChurchManagement.Api.Models.Entities;
+
+// Tithe, Offering, Building Fund... Seeded at startup; deactivated, never deleted
+public class GivingType : BaseEntity
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+// One counted collection (e.g. "Sunday 19 Oct offering"). The counters declare a total; the batch
+// can only be Closed when the records add up to exactly that total. Closed batches are frozen.
+public class GivingBatch : BaseEntity
+{
+    public DateOnly Date { get; set; }
+    public string? Description { get; set; }
+
+    public Guid? GatheringId { get; set; }
+    public Gathering? Gathering { get; set; }
+
+    public decimal DeclaredTotal { get; set; }
+    public GivingBatchStatus Status { get; set; } = GivingBatchStatus.Open;
+    public DateTime? ClosedAt { get; set; }
+    public Guid? ClosedBy { get; set; }
+
+    public ICollection<GivingRecord> Records { get; set; } = [];
+}
+
+// A single gift. MemberId is empty for anonymous gifts (e.g. the plate offering)
+public class GivingRecord : BaseEntity
+{
+    public Guid BatchId { get; set; }
+    public GivingBatch Batch { get; set; } = null!;
+
+    public Guid? MemberId { get; set; }
+    public Member? Member { get; set; }
+
+    public Guid GivingTypeId { get; set; }
+    public GivingType GivingType { get; set; } = null!;
+
+    public decimal Amount { get; set; }
+    public PaymentMethod Method { get; set; }
+    public string? Reference { get; set; }
+    public DateOnly GivenOn { get; set; }
+    public string? Notes { get; set; }
+
+    // Money records are never physically deleted: voiding keeps the row and records why
+    public string? VoidReason { get; set; }
+}

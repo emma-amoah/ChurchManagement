@@ -1,0 +1,65 @@
+using ChurchManagement.Api.Models.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace ChurchManagement.Api.Data.Configurations;
+
+public class MinistryConfiguration : IEntityTypeConfiguration<Ministry>
+{
+    public void Configure(EntityTypeBuilder<Ministry> b)
+    {
+        b.ToTable("Ministries");
+        b.Property(m => m.Name).IsRequired().HasMaxLength(100);
+        b.Property(m => m.Description).HasMaxLength(500);
+        b.Property(m => m.RowVersion).IsRowVersion();
+        b.HasIndex(m => m.Name).IsUnique().HasFilter("[IsDeleted] = 0");
+    }
+}
+
+public class MinistryMemberConfiguration : IEntityTypeConfiguration<MinistryMember>
+{
+    public void Configure(EntityTypeBuilder<MinistryMember> b)
+    {
+        b.ToTable("MinistryMembers");
+        b.Property(x => x.Role).HasConversion<string>().HasMaxLength(15);
+        b.Property(x => x.RowVersion).IsRowVersion();
+
+        b.HasOne(x => x.Ministry).WithMany(m => m.Members).HasForeignKey(x => x.MinistryId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Restrict);
+
+        // A member can be in a ministry only once at a time (past memberships are allowed).
+        b.HasIndex(x => new { x.MinistryId, x.MemberId }).IsUnique().HasFilter("[LeftOn] IS NULL AND [IsDeleted] = 0");
+        b.HasIndex(x => x.MemberId);
+    }
+}
+
+public class GatheringConfiguration : IEntityTypeConfiguration<Gathering>
+{
+    public void Configure(EntityTypeBuilder<Gathering> b)
+    {
+        b.ToTable("Gatherings");
+        b.Property(g => g.Title).IsRequired().HasMaxLength(150);
+        b.Property(g => g.Location).HasMaxLength(150);
+        b.Property(g => g.Notes).HasMaxLength(500);
+        b.Property(g => g.Type).HasConversion<string>().HasMaxLength(20);
+        b.Property(g => g.RowVersion).IsRowVersion();
+
+        b.HasIndex(g => new { g.Date, g.Type, g.Title }).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(g => g.Date);
+    }
+}
+
+public class AttendanceRecordConfiguration : IEntityTypeConfiguration<AttendanceRecord>
+{
+    public void Configure(EntityTypeBuilder<AttendanceRecord> b)
+    {
+        b.ToTable("AttendanceRecords");
+        b.Property(a => a.RowVersion).IsRowVersion();
+
+        b.HasOne(a => a.Gathering).WithMany(g => g.Attendance).HasForeignKey(a => a.GatheringId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(a => a.Member).WithMany().HasForeignKey(a => a.MemberId).OnDelete(DeleteBehavior.Restrict);
+
+        b.HasIndex(a => new { a.GatheringId, a.MemberId }).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(a => a.MemberId);
+    }
+}

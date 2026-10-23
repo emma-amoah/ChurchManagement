@@ -1,0 +1,168 @@
+using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Data;
+using ChurchManagement.Api.Models;
+using ChurchManagement.Api.Models.Entities;
+using ChurchManagement.Api.Dtos;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace ChurchManagement.Api.Services;
+
+public interface IUserService
+{
+    Task<PagedResult<UserDto>> ListAsync(UserListQuery query, CancellationToken ct);
+    Task<UserDto> GetAsync(Guid id, CancellationToken ct);
+    Task<UserDto> CreateAsync(CreateUserRequest request, CancellationToken ct);
+    Task<UserDto> SetRoleAsync(Guid id, string role, Guid actorId, CancellationToken ct);
+    Task<UserDto> SetActiveAsync(Guid id, bool isActive, Guid actorId, CancellationToken ct);
+}
+
+public class UserService(
+    AppDbContext db,
+    UserManager<ApplicationUser> userManager,
+    TimeProvider time) : IUserService
+{
+    public async Task<PagedResult<UserDto>> ListAsync(UserListQuery query, CancellationToken ct)
+    {
+        var users = db.Users.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim();
+            users = users.Where(u => u.FullName.Contains(term) || u.Email!.Contains(term));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Role))
+        {
+            var role = query.Role;
+            users = users.Where(u => db.UserRoles.Any(ur =>
+                ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == role)));
+        }
+
+        var total = await users.CountAsync(ct);
+        var page = await users
+            .OrderBy(u => u.FullName).ThenBy(u => u.Id)
+            .Skip(query.Skip).Take(query.Take)
+            .ToListAsync(ct);
+
+        // One query for the roles of the whole page (no N+1).
+        var ids = page.Select(u => u.Id).ToList();
+        var roleRows = await db.UserRoles
+            .Where(ur => ids.Contains(ur.UserId))
+            .Join(db.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.UserId, r.Name })
+            .ToListAsync(ct);
+        var rolesByUser = roleRows.GroupBy(x => x.UserId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(x => x.Name!).ToList());
+
+        return new PagedResult<UserDto>
+        {
+            Items = page.Select(u => ToDto(u, rolesByUser.GetValueOrDefault(u.Id) ?? [])).ToList(),
+            Page = query.Page,
+            PageSize = query.Take,
+            TotalCount = total
+        };
+    }
+
+    public async Task<UserDto> GetAsync(Guid id, CancellationToken ct)
+    {
+        var user = await userManager.FindByIdAsync(id.ToString())
+                   ?? throw new NotFoundException("User not found.");
+        return ToDto(user, await userManager.GetRolesAsync(user));
+    }
+
+    public async Task<UserDto> CreateAsync(CreateUserRequest request, CancellationToken ct)
+    {
+        var email = request.Email.Trim();
+        if (await userManager.FindByEmailAsync(email) is not null)
+            throw new ConflictException("An account with this email already exists.");
+
+        var user = new ApplicationUser
+        {
+            Id = Guid.CreateVersion7(),
+            UserName = email,
+            Email = email,
+            FullName = request.FullName.Trim(),
+            IsActive = true,
+            CreatedAt = time.GetUtcNow().UtcDateTime
+        };
+
+        // Two writes (user + role) must succeed or fail together.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        Ensure(await userManager.CreateAsync(user, request.Password));
+        Ensure(await userManager.AddToRoleAsync(user, request.Role));
+        await tx.CommitAsync(ct);
+
+        return ToDto(user, [request.Role]);
+    }
+
+    public async Task<UserDto> SetRoleAsync(Guid id, string role, Guid actorId, CancellationToken ct)
+    {
+        if (id == actorId)
+            throw new ForbiddenException("You cannot change your own role.");
+
+        var user = await userManager.FindByIdAsync(id.ToString())
+                   ?? throw new NotFoundException("User not found.");
+
+        var current = await userManager.GetRolesAsync(user);
+        if (current.Contains(Roles.Admin) && role != Roles.Admin && await CountActiveAdminsAsync(ct) <= 1)
+            throw new ConflictException("The last active administrator cannot be demoted.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (current.Count > 0)
+            Ensure(await userManager.RemoveFromRolesAsync(user, current));
+        Ensure(await userManager.AddToRoleAsync(user, role));
+        await tx.CommitAsync(ct);
+
+        return ToDto(user, [role]);
+    }
+
+    public async Task<UserDto> SetActiveAsync(Guid id, bool isActive, Guid actorId, CancellationToken ct)
+    {
+        if (!isActive && id == actorId)
+            throw new ForbiddenException("You cannot deactivate your own account.");
+
+        var user = await userManager.FindByIdAsync(id.ToString())
+                   ?? throw new NotFoundException("User not found.");
+        var roles = await userManager.GetRolesAsync(user);
+
+        if (!isActive && roles.Contains(Roles.Admin) && user.IsActive && await CountActiveAdminsAsync(ct) <= 1)
+            throw new ConflictException("The last active administrator cannot be deactivated.");
+
+        user.IsActive = isActive;
+        Ensure(await userManager.UpdateAsync(user));
+
+        if (!isActive)
+        {
+            // A deactivated user must not be able to refresh their way back in.
+            var now = time.GetUtcNow().UtcDateTime;
+            await db.RefreshTokens
+                .Where(t => t.UserId == user.Id && t.RevokedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+        }
+
+        return ToDto(user, roles);
+    }
+
+    private Task<int> CountActiveAdminsAsync(CancellationToken ct) =>
+        (from u in db.Users
+         join ur in db.UserRoles on u.Id equals ur.UserId
+         join r in db.Roles on ur.RoleId equals r.Id
+         where r.Name == Roles.Admin && u.IsActive
+         select u.Id).CountAsync(ct);
+
+    private static void Ensure(IdentityResult result)
+    {
+        if (!result.Succeeded)
+            throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
+    }
+
+    public static UserDto ToDto(ApplicationUser u, IEnumerable<string> roles) => new()
+    {
+        Id = u.Id,
+        FullName = u.FullName,
+        Email = u.Email ?? string.Empty,
+        IsActive = u.IsActive,
+        Roles = roles.ToList(),
+        CreatedAt = u.CreatedAt
+    };
+}

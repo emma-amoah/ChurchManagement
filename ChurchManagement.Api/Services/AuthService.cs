@@ -1,0 +1,226 @@
+using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Data;
+using ChurchManagement.Api.Models;
+using ChurchManagement.Api.Models.Entities;
+using ChurchManagement.Api.Dtos;
+using ChurchManagement.Api.Services.Email;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace ChurchManagement.Api.Services;
+
+public interface IAuthService
+{
+    Task<UserDto> RegisterAsync(RegisterRequest request, CancellationToken ct);
+    Task<AuthResponse> LoginAsync(LoginRequest request, string? ip, CancellationToken ct);
+    Task<AuthResponse> RefreshAsync(string refreshToken, string? ip, CancellationToken ct);
+    Task LogoutAsync(Guid userId, string refreshToken, CancellationToken ct);
+    Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct);
+    Task ForgotPasswordAsync(string email, CancellationToken ct);
+    Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken ct);
+}
+
+public class AuthService(
+    AppDbContext db,
+    UserManager<ApplicationUser> userManager,
+    ITokenService tokens,
+    IEmailSender email,
+    IOptions<JwtOptions> jwtOptions,
+    IOptions<EmailOptions> emailOptions,
+    TimeProvider time,
+    ILogger<AuthService> logger) : IAuthService
+{
+    private const string InvalidCredentials = "Invalid email or password.";
+    private const string InvalidRefresh = "Invalid or expired refresh token.";
+
+    private DateTime Now => time.GetUtcNow().UtcDateTime;
+
+    public async Task<UserDto> RegisterAsync(RegisterRequest request, CancellationToken ct)
+    {
+        var address = request.Email.Trim();
+        if (await userManager.FindByEmailAsync(address) is not null)
+            throw new ConflictException("An account with this email already exists.");
+
+        var user = new ApplicationUser
+        {
+            Id = Guid.CreateVersion7(),
+            UserName = address,
+            Email = address,
+            FullName = request.FullName.Trim(),
+            IsActive = true,
+            CreatedAt = Now
+        };
+
+        // User + role are two writes: both or neither.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        Ensure(await userManager.CreateAsync(user, request.Password));
+        Ensure(await userManager.AddToRoleAsync(user, Roles.Member));
+        await tx.CommitAsync(ct);
+
+        logger.LogInformation("User {UserId} registered", user.Id);
+        return UserService.ToDto(user, [Roles.Member]);
+    }
+
+    public async Task<AuthResponse> LoginAsync(LoginRequest request, string? ip, CancellationToken ct)
+    {
+        var user = await userManager.FindByEmailAsync(request.Email.Trim())
+                   ?? throw new UnauthorizedException(InvalidCredentials);
+
+        if (await userManager.IsLockedOutAsync(user))
+            throw new UnauthorizedException("This account is temporarily locked. Try again later.");
+
+        if (!await userManager.CheckPasswordAsync(user, request.Password))
+        {
+            await userManager.AccessFailedAsync(user); // counts toward lockout
+            throw new UnauthorizedException(InvalidCredentials);
+        }
+
+        // Checked after the password so a wrong password and an inactive account look the same to outsiders.
+        if (!user.IsActive)
+            throw new UnauthorizedException(InvalidCredentials);
+
+        await userManager.ResetAccessFailedCountAsync(user);
+
+        var response = await IssueTokensAsync(user, ip, replacing: null, ct);
+        logger.LogInformation("User {UserId} logged in", user.Id);
+        return response;
+    }
+
+    public async Task<AuthResponse> RefreshAsync(string refreshToken, string? ip, CancellationToken ct)
+    {
+        var hash = tokens.Hash(refreshToken);
+        var stored = await db.RefreshTokens.SingleOrDefaultAsync(t => t.TokenHash == hash, ct)
+                     ?? throw new UnauthorizedException(InvalidRefresh);
+
+        if (stored.RevokedAt is not null)
+        {
+            // A revoked token was used again: assume it was stolen and kill every session of that user.
+            logger.LogWarning("Refresh token reuse detected for user {UserId}; revoking all sessions", stored.UserId);
+            await RevokeAllAsync(stored.UserId, ct);
+            throw new UnauthorizedException(InvalidRefresh);
+        }
+
+        if (stored.ExpiresAt <= Now)
+            throw new UnauthorizedException(InvalidRefresh);
+
+        var user = await userManager.FindByIdAsync(stored.UserId.ToString());
+        if (user is null || !user.IsActive)
+            throw new UnauthorizedException(InvalidRefresh);
+
+        // Rotation: the old token is revoked and replaced in the same SaveChanges as the new one is added.
+        return await IssueTokensAsync(user, ip, replacing: stored, ct);
+    }
+
+    public async Task LogoutAsync(Guid userId, string refreshToken, CancellationToken ct)
+    {
+        var hash = tokens.Hash(refreshToken);
+        var stored = await db.RefreshTokens
+            .SingleOrDefaultAsync(t => t.TokenHash == hash && t.UserId == userId, ct);
+
+        // Idempotent: unknown or already-revoked tokens are simply ignored.
+        if (stored is { RevokedAt: null })
+        {
+            stored.RevokedAt = Now;
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString())
+                   ?? throw new NotFoundException("User not found.");
+
+        var result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (!result.Succeeded)
+            throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
+
+        await RevokeAllAsync(userId, ct); // force every device to log in again
+        logger.LogInformation("User {UserId} changed their password", userId);
+    }
+
+    public async Task ForgotPasswordAsync(string address, CancellationToken ct)
+    {
+        // Always behaves the same from the outside, so it cannot be used to discover which emails exist.
+        var user = await userManager.FindByEmailAsync(address.Trim());
+        if (user is null || !user.IsActive) return;
+
+        var token = await userManager.GeneratePasswordResetTokenAsync(user);
+        var link = $"{emailOptions.Value.FrontendBaseUrl.TrimEnd('/')}/reset-password" +
+                   $"?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(token)}";
+
+        await email.SendAsync(user.Email!, "Reset your password",
+            $"Hello {user.FullName},{Environment.NewLine}{Environment.NewLine}" +
+            $"Use this link to reset your password. It expires in one hour:{Environment.NewLine}{link}{Environment.NewLine}{Environment.NewLine}" +
+            "If you did not ask for this, ignore this message.", ct);
+    }
+
+    public async Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken ct)
+    {
+        const string invalid = "Invalid or expired reset token.";
+
+        var user = await userManager.FindByEmailAsync(request.Email.Trim())
+                   ?? throw new BadRequestException(invalid);
+
+        var result = await userManager.ResetPasswordAsync(user, request.Token, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken)))
+                throw new BadRequestException(invalid);
+            throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
+        }
+
+        await userManager.SetLockoutEndDateAsync(user, null);
+        await userManager.ResetAccessFailedCountAsync(user);
+        await RevokeAllAsync(user.Id, ct);
+        logger.LogInformation("User {UserId} reset their password", user.Id);
+    }
+
+    private async Task<AuthResponse> IssueTokensAsync(ApplicationUser user, string? ip, RefreshToken? replacing, CancellationToken ct)
+    {
+        var roles = await userManager.GetRolesAsync(user);
+        var access = tokens.CreateAccessToken(user, roles);
+
+        var raw = tokens.GenerateRefreshToken();
+        var entity = new RefreshToken
+        {
+            UserId = user.Id,
+            TokenHash = tokens.Hash(raw),
+            CreatedAt = Now,
+            ExpiresAt = Now.AddDays(jwtOptions.Value.RefreshTokenDays),
+            CreatedByIp = ip
+        };
+        db.RefreshTokens.Add(entity);
+
+        if (replacing is not null)
+        {
+            replacing.RevokedAt = Now;
+            replacing.ReplacedByTokenHash = entity.TokenHash;
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        return new AuthResponse
+        {
+            AccessToken = access.Token,
+            AccessTokenExpiresAtUtc = access.ExpiresAtUtc,
+            RefreshToken = raw,
+            RefreshTokenExpiresAtUtc = entity.ExpiresAt,
+            User = UserService.ToDto(user, roles)
+        };
+    }
+
+    private Task<int> RevokeAllAsync(Guid userId, CancellationToken ct)
+    {
+        var now = Now;
+        return db.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+    }
+
+    private static void Ensure(IdentityResult result)
+    {
+        if (!result.Succeeded)
+            throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
+    }
+}
