@@ -47,3 +47,31 @@ public class StorageOptions
     [Range(10 * 1024, 10 * 1024 * 1024)]
     public int MaxPhotoBytes { get; set; } = 2 * 1024 * 1024;
 }
+
+public class SmsOptions
+{
+    public const string SectionName = "Sms";
+
+    public bool Enabled { get; set; }
+    public string BaseUrl { get; set; } = "https://smsc.hubtel.com/v1/messages/send";
+    public string? ClientId { get; set; }
+    public string? ClientSecret { get; set; }
+
+    // The approved alphanumeric Sender ID (11 characters at most)
+    public string? SenderId { get; set; }
+
+    // Used to turn local numbers (024...) into international ones (23324...)
+    public string DefaultCountryCode { get; set; } = "233";
+
+    public int MaxRecipientsPerBroadcast { get; set; } = 2000;
+
+    // How many messages are sent to Hubtel at the same time
+    public int MaxConcurrency { get; set; } = 5;
+
+    public bool IsConfigured =>
+        Enabled
+        && !string.IsNullOrWhiteSpace(ClientId)
+        && !string.IsNullOrWhiteSpace(ClientSecret)
+        && !string.IsNullOrWhiteSpace(SenderId)
+        && SenderId.Trim().Length <= 11;
+}

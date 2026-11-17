@@ -1,0 +1,58 @@
+using Asp.Versioning;
+using ChurchManagement.Api.Dtos;
+using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Services.Sms;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ChurchManagement.Api.Controllers.V1;
+
+// Text messages to members (service reminders, visitor follow-ups...). Administrators only.
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/sms")]
+[Produces("application/json")]
+[Authorize(Policy = Policies.AdminOnly)]
+public class SmsController(ISmsService sms) : ControllerBase
+{
+    // Is texting set up? The front end shows a warning when it is not
+    [HttpGet("status")]
+    [ProducesResponseType(typeof(SmsStatusDto), StatusCodes.Status200OK)]
+    public ActionResult<SmsStatusDto> Status() => Ok(sms.GetStatus());
+
+    // How many people a message would reach (and who is left out and why). Sends nothing.
+    [HttpPost("preview")]
+    [ProducesResponseType(typeof(SmsPreviewDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<SmsPreviewDto>> Preview(SmsPreviewRequest request, CancellationToken ct) =>
+        Ok(await sms.PreviewAsync(request, ct));
+
+    // Queues the broadcast and returns straight away; a background worker sends the messages.
+    // Poll GET /sms/broadcasts/{id} for progress.
+    [HttpPost("broadcasts")]
+    [ProducesResponseType(typeof(SmsBroadcastDto), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Create(CreateSmsBroadcastRequest request, CancellationToken ct)
+    {
+        var created = await sms.CreateAsync(request, ct);
+        return AcceptedAtAction(nameof(Get), new { id = created.Id }, created);
+    }
+
+    [HttpGet("broadcasts")]
+    [ProducesResponseType(typeof(PagedResult<SmsBroadcastDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<SmsBroadcastDto>>> List([FromQuery] PagedQuery query, CancellationToken ct) =>
+        Ok(await sms.ListAsync(query, ct));
+
+    [HttpGet("broadcasts/{id:guid}")]
+    [ProducesResponseType(typeof(SmsBroadcastDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<SmsBroadcastDto>> Get(Guid id, CancellationToken ct) =>
+        Ok(await sms.GetAsync(id, ct));
+
+    [HttpGet("broadcasts/{id:guid}/recipients")]
+    [ProducesResponseType(typeof(PagedResult<SmsRecipientDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResult<SmsRecipientDto>>> Recipients(Guid id, [FromQuery] SmsRecipientListQuery query, CancellationToken ct) =>
+        Ok(await sms.ListRecipientsAsync(id, query, ct));
+}

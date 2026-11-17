@@ -33,3 +33,6 @@ project.lock.json
 *.tmp
 *.temp
 
+# Local development data (uploaded photos, dev email outbox)
+ChurchManagement.Api/App_Data/uploads/
+ChurchManagement.Api/App_Data/outbox/

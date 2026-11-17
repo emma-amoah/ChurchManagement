@@ -63,3 +63,16 @@ public class AttendanceRecordConfiguration : IEntityTypeConfiguration<Attendance
         b.HasIndex(a => a.MemberId);
     }
 }
+
+public class ChurchEventConfiguration : IEntityTypeConfiguration<ChurchEvent>
+{
+    public void Configure(EntityTypeBuilder<ChurchEvent> b)
+    {
+        b.ToTable("Events");
+        b.Property(e => e.Title).IsRequired().HasMaxLength(150);
+        b.Property(e => e.Description).HasMaxLength(2000);
+        b.Property(e => e.RowVersion).IsRowVersion();
+
+        b.HasIndex(e => e.Date);
+    }
+}

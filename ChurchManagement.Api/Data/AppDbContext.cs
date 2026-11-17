@@ -20,10 +20,13 @@ public class AppDbContext(
     public DbSet<Ministry> Ministries => Set<Ministry>();
     public DbSet<MinistryMember> MinistryMembers => Set<MinistryMember>();
     public DbSet<Gathering> Gatherings => Set<Gathering>();
+    public DbSet<ChurchEvent> Events => Set<ChurchEvent>();
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<GivingType> GivingTypes => Set<GivingType>();
     public DbSet<GivingBatch> GivingBatches => Set<GivingBatch>();
     public DbSet<GivingRecord> GivingRecords => Set<GivingRecord>();
+    public DbSet<SmsBroadcast> SmsBroadcasts => Set<SmsBroadcast>();
+    public DbSet<SmsRecipient> SmsRecipients => Set<SmsRecipient>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

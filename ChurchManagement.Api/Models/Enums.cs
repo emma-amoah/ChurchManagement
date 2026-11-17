@@ -8,3 +8,6 @@ public enum MinistryRole { Leader, Assistant, Volunteer }
 public enum GatheringType { SundayService, Midweek, Prayer, Youth, Special }
 public enum GivingBatchStatus { Open, Closed }
 public enum PaymentMethod { Cash, MobileMoney, Cheque, BankTransfer, Card }
+public enum SmsBroadcastStatus { Queued, Sending, Completed }
+public enum SmsRecipientStatus { Pending, Sent, Failed }
+public enum SmsAudienceKind { ActiveMembers, FirstTimeVisitors, Ministry, SelectedMembers }

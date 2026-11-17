@@ -1,0 +1,309 @@
+using System.Text.RegularExpressions;
+using ChurchManagement.Api.Data;
+using ChurchManagement.Api.Dtos;
+using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
+using ChurchManagement.Api.Models.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace ChurchManagement.Api.Services.Sms;
+
+public interface ISmsService
+{
+    SmsStatusDto GetStatus();
+    Task<SmsPreviewDto> PreviewAsync(SmsPreviewRequest request, CancellationToken ct);
+    Task<SmsBroadcastDto> CreateAsync(CreateSmsBroadcastRequest request, CancellationToken ct);
+    Task<PagedResult<SmsBroadcastDto>> ListAsync(PagedQuery query, CancellationToken ct);
+    Task<SmsBroadcastDto> GetAsync(Guid id, CancellationToken ct);
+    Task<PagedResult<SmsRecipientDto>> ListRecipientsAsync(Guid id, SmsRecipientListQuery query, CancellationToken ct);
+}
+
+public class SmsService(
+    AppDbContext db,
+    ISmsQueue queue,
+    IOptions<SmsOptions> options,
+    TimeProvider time,
+    IUserNameLookup names) : ISmsService
+{
+    private static readonly Regex Placeholder = new(@"\{(\w+)\}", RegexOptions.Compiled);
+    private static readonly string[] KnownPlaceholders = ["FirstName", "FullName"];
+
+    private sealed record Target(Guid MemberId, string FirstName, string FullName, string Phone);
+    private sealed record Audience(string Label, List<Target> Targets, int NoPhone, int InvalidPhone, int Duplicates);
+
+    public SmsStatusDto GetStatus() => new()
+    {
+        Configured = options.Value.IsConfigured,
+        SenderId = string.IsNullOrWhiteSpace(options.Value.SenderId) ? null : options.Value.SenderId.Trim(),
+        MaxRecipientsPerBroadcast = options.Value.MaxRecipientsPerBroadcast
+    };
+
+    public async Task<SmsPreviewDto> PreviewAsync(SmsPreviewRequest r, CancellationToken ct)
+    {
+        var audience = await ResolveAsync(r.Audience, ct);
+        var preview = new SmsPreviewDto
+        {
+            AudienceLabel = audience.Label,
+            EligibleCount = audience.Targets.Count,
+            NoPhoneCount = audience.NoPhone,
+            InvalidPhoneCount = audience.InvalidPhone,
+            DuplicatePhoneCount = audience.Duplicates,
+            MaxRecipients = options.Value.MaxRecipientsPerBroadcast
+        };
+
+        var message = r.Message?.Trim();
+        if (!string.IsNullOrEmpty(message))
+        {
+            ValidateTemplate(message);
+            var rendered = audience.Targets.Select(t => Render(message, t)).ToList();
+            var longest = rendered.Count > 0 ? rendered.Max(x => x.Length) : Render(message, new Target(Guid.Empty, "", "", "")).Length;
+            preview.Characters = longest;
+            preview.Segments = CountSegments(rendered.Count > 0 ? rendered.OrderByDescending(x => x.Length).First() : message);
+            preview.Samples = audience.Targets.Take(3)
+                .Select(t => new SmsSampleDto { RecipientName = t.FullName, Phone = t.Phone, Content = Render(message, t) })
+                .ToList();
+        }
+        return preview;
+    }
+
+    public async Task<SmsBroadcastDto> CreateAsync(CreateSmsBroadcastRequest r, CancellationToken ct)
+    {
+        if (!options.Value.IsConfigured)
+            throw new BadRequestException("Text messaging is not set up yet. Add the Hubtel credentials and Sender ID in the API settings, then try again.");
+
+        var message = r.Message.Trim();
+        ValidateTemplate(message);
+
+        var audience = await ResolveAsync(r.Audience, ct);
+        if (audience.Targets.Count == 0)
+            throw new BadRequestException("Nobody in this audience has a usable phone number.");
+        if (audience.Targets.Count > options.Value.MaxRecipientsPerBroadcast)
+            throw new BadRequestException(
+                $"This audience has {audience.Targets.Count} recipients; the limit is {options.Value.MaxRecipientsPerBroadcast} per broadcast. Choose a smaller audience.");
+
+        // Guard against a double click sending the same thing twice
+        var since = time.GetUtcNow().UtcDateTime.AddMinutes(-2);
+        if (await db.SmsBroadcasts.AnyAsync(b => b.Message == message && b.AudienceLabel == audience.Label && b.CreatedAt >= since, ct))
+            throw new ConflictException("The same message was just sent to this audience. Wait a couple of minutes before sending it again.");
+
+        var broadcast = new SmsBroadcast { Message = message, AudienceLabel = audience.Label, Status = SmsBroadcastStatus.Queued };
+        foreach (var t in audience.Targets)
+        {
+            broadcast.Recipients.Add(new SmsRecipient
+            {
+                MemberId = t.MemberId,
+                RecipientName = t.FullName,
+                Phone = t.Phone,
+                Content = Render(message, t),
+                Status = SmsRecipientStatus.Pending
+            });
+        }
+
+        db.SmsBroadcasts.Add(broadcast);
+        await db.SaveChangesAsync(ct);
+        queue.Enqueue(broadcast.Id); // the background worker takes it from here
+
+        return await GetAsync(broadcast.Id, ct);
+    }
+
+    public async Task<PagedResult<SmsBroadcastDto>> ListAsync(PagedQuery query, CancellationToken ct)
+    {
+        var q = db.SmsBroadcasts.AsNoTracking();
+        var total = await q.CountAsync(ct);
+        var rows = await q.OrderByDescending(b => b.CreatedAt).ThenBy(b => b.Id)
+            .Skip(query.Skip).Take(query.Take)
+            .ToListAsync(ct);
+
+        var counts = await CountsAsync(rows.Select(b => b.Id).ToList(), ct);
+        var lookup = await names.GetNamesAsync(rows.Select(b => b.CreatedBy), ct);
+        return new PagedResult<SmsBroadcastDto>
+        {
+            Items = rows.Select(b => ToDto(b, counts, lookup)).ToList(),
+            Page = query.Page,
+            PageSize = query.Take,
+            TotalCount = total
+        };
+    }
+
+    public async Task<SmsBroadcastDto> GetAsync(Guid id, CancellationToken ct)
+    {
+        var b = await db.SmsBroadcasts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct)
+                ?? throw new NotFoundException("Broadcast not found.");
+        var counts = await CountsAsync([id], ct);
+        var lookup = await names.GetNamesAsync([b.CreatedBy], ct);
+        return ToDto(b, counts, lookup);
+    }
+
+    public async Task<PagedResult<SmsRecipientDto>> ListRecipientsAsync(Guid id, SmsRecipientListQuery query, CancellationToken ct)
+    {
+        if (!await db.SmsBroadcasts.AnyAsync(b => b.Id == id, ct))
+            throw new NotFoundException("Broadcast not found.");
+
+        var q = db.SmsRecipients.AsNoTracking().Where(r => r.BroadcastId == id);
+        if (query.Status is { } status) q = q.Where(r => r.Status == status);
+
+        var total = await q.CountAsync(ct);
+        var rows = await q.OrderBy(r => r.RecipientName).ThenBy(r => r.Id)
+            .Skip(query.Skip).Take(query.Take)
+            .Select(r => new SmsRecipientDto
+            {
+                Id = r.Id,
+                MemberId = r.MemberId,
+                RecipientName = r.RecipientName,
+                Phone = r.Phone,
+                Status = r.Status,
+                Error = r.Error,
+                SentAt = r.SentAt
+            })
+            .ToListAsync(ct);
+
+        return new PagedResult<SmsRecipientDto> { Items = rows, Page = query.Page, PageSize = query.Take, TotalCount = total };
+    }
+
+    // ---------- helpers ----------
+
+    private async Task<Audience> ResolveAsync(SmsAudienceRequest a, CancellationToken ct)
+    {
+        var kind = a.Kind ?? throw new BadRequestException("Choose who the message is for.");
+        IQueryable<Member> q = db.Members.AsNoTracking();
+        string label;
+
+        switch (kind)
+        {
+            case SmsAudienceKind.ActiveMembers:
+                q = q.Where(m => m.MembershipStatus == MembershipStatus.Active);
+                label = "All active members";
+                break;
+
+            case SmsAudienceKind.FirstTimeVisitors:
+                q = q.Where(m => m.MembershipStatus == MembershipStatus.Visitor);
+                if (a.AddedWithinDays is { } days)
+                {
+                    var since = time.GetUtcNow().UtcDateTime.AddDays(-days);
+                    q = q.Where(m => m.CreatedAt >= since);
+                    label = $"First-time visitors added in the last {days} days";
+                }
+                else
+                {
+                    label = "All visitors";
+                }
+                break;
+
+            case SmsAudienceKind.Ministry:
+            {
+                var ministryId = a.MinistryId ?? throw new BadRequestException("Choose a ministry.");
+                var ministry = await db.Ministries.AsNoTracking().FirstOrDefaultAsync(x => x.Id == ministryId, ct)
+                               ?? throw new NotFoundException("Ministry not found.");
+                q = q.Where(m =>
+                    (m.MembershipStatus == MembershipStatus.Active || m.MembershipStatus == MembershipStatus.Visitor)
+                    && db.MinistryMembers.Any(mm => mm.MemberId == m.Id && mm.MinistryId == ministryId && mm.LeftOn == null));
+                label = $"Ministry: {ministry.Name}";
+                break;
+            }
+
+            case SmsAudienceKind.SelectedMembers:
+            {
+                var ids = (a.MemberIds ?? []).Distinct().ToList();
+                if (ids.Count == 0) throw new BadRequestException("Choose at least one member.");
+                q = q.Where(m => ids.Contains(m.Id) && m.MembershipStatus != MembershipStatus.Deceased);
+                label = ids.Count == 1 ? "1 selected member" : $"{ids.Count} selected members";
+                break;
+            }
+
+            default:
+                throw new BadRequestException("Unknown audience.");
+        }
+
+        var members = await q.OrderBy(m => m.LastName).ThenBy(m => m.FirstName)
+            .Select(m => new { m.Id, m.FirstName, m.OtherNames, m.LastName, m.Phone })
+            .ToListAsync(ct);
+
+        var cc = options.Value.DefaultCountryCode;
+        var seen = new HashSet<string>();
+        var targets = new List<Target>();
+        int noPhone = 0, invalid = 0, duplicates = 0;
+
+        foreach (var m in members)
+        {
+            if (string.IsNullOrWhiteSpace(m.Phone)) { noPhone++; continue; }
+            if (!PhoneNumber.TryNormalize(m.Phone, cc, out var phone)) { invalid++; continue; }
+            // Family members often share a number: message it once
+            if (!seen.Add(phone)) { duplicates++; continue; }
+
+            targets.Add(new Target(m.Id, m.FirstName, Member.BuildFullName(m.FirstName, m.OtherNames, m.LastName), phone));
+        }
+
+        return new Audience(label, targets, noPhone, invalid, duplicates);
+    }
+
+    // Reject typos such as {Frstname} so nobody receives a literal "{Frstname}"
+    private static void ValidateTemplate(string message)
+    {
+        var unknown = Placeholder.Matches(message)
+            .Select(m => m.Groups[1].Value)
+            .Where(token => !KnownPlaceholders.Contains(token, StringComparer.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (unknown.Count > 0)
+            throw new BadRequestException(
+                "Unknown placeholder(s): " + string.Join(", ", unknown.Select(u => "{" + u + "}")) +
+                ". You can use {FirstName} and {FullName}.");
+    }
+
+    private static string Render(string message, Target t) =>
+        Placeholder.Replace(message, m => m.Groups[1].Value.Equals("FirstName", StringComparison.OrdinalIgnoreCase) ? t.FirstName : t.FullName);
+
+    // Estimate of SMS parts: 160 characters (70 when any non-ASCII character is used); 153 (67) per part when it is split
+    private static int CountSegments(string text)
+    {
+        if (text.Length == 0) return 0;
+        var unicode = text.Any(c => c > 127);
+        var single = unicode ? 70 : 160;
+        var multi = unicode ? 67 : 153;
+        return text.Length <= single ? 1 : (int)Math.Ceiling(text.Length / (double)multi);
+    }
+
+    private async Task<Dictionary<Guid, (int Sent, int Failed, int Pending)>> CountsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        var rows = await db.SmsRecipients.AsNoTracking()
+            .Where(r => ids.Contains(r.BroadcastId))
+            .GroupBy(r => new { r.BroadcastId, r.Status })
+            .Select(g => new { g.Key.BroadcastId, g.Key.Status, Count = g.Count() })
+            .ToListAsync(ct);
+
+        var result = new Dictionary<Guid, (int Sent, int Failed, int Pending)>();
+        foreach (var row in rows)
+        {
+            result.TryGetValue(row.BroadcastId, out var c);
+            result[row.BroadcastId] = row.Status switch
+            {
+                SmsRecipientStatus.Sent => (c.Sent + row.Count, c.Failed, c.Pending),
+                SmsRecipientStatus.Failed => (c.Sent, c.Failed + row.Count, c.Pending),
+                _ => (c.Sent, c.Failed, c.Pending + row.Count)
+            };
+        }
+        return result;
+    }
+
+    private static SmsBroadcastDto ToDto(
+        SmsBroadcast b,
+        Dictionary<Guid, (int Sent, int Failed, int Pending)> counts,
+        IReadOnlyDictionary<Guid, string> names)
+    {
+        counts.TryGetValue(b.Id, out var c);
+        return new SmsBroadcastDto
+        {
+            Id = b.Id,
+            Message = b.Message,
+            AudienceLabel = b.AudienceLabel,
+            Status = b.Status,
+            RecipientCount = c.Sent + c.Failed + c.Pending,
+            SentCount = c.Sent,
+            FailedCount = c.Failed,
+            PendingCount = c.Pending,
+            CreatedAt = b.CreatedAt,
+            CreatedByName = b.CreatedBy is { } id && names.TryGetValue(id, out var name) ? name : null
+        };
+    }
+}

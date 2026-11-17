@@ -1,0 +1,39 @@
+using ChurchManagement.Api.Models.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace ChurchManagement.Api.Data.Configurations;
+
+public class SmsBroadcastConfiguration : IEntityTypeConfiguration<SmsBroadcast>
+{
+    public void Configure(EntityTypeBuilder<SmsBroadcast> b)
+    {
+        b.ToTable("SmsBroadcasts");
+        b.Property(x => x.Message).IsRequired().HasMaxLength(1000);
+        b.Property(x => x.AudienceLabel).IsRequired().HasMaxLength(200);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.RowVersion).IsRowVersion();
+
+        b.HasIndex(x => x.CreatedAt);
+    }
+}
+
+public class SmsRecipientConfiguration : IEntityTypeConfiguration<SmsRecipient>
+{
+    public void Configure(EntityTypeBuilder<SmsRecipient> b)
+    {
+        b.ToTable("SmsRecipients");
+        b.Property(x => x.RecipientName).IsRequired().HasMaxLength(200);
+        b.Property(x => x.Phone).IsRequired().HasMaxLength(20);
+        b.Property(x => x.Content).IsRequired().HasMaxLength(1000);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.ProviderMessageId).HasMaxLength(100);
+        b.Property(x => x.Error).HasMaxLength(500);
+        b.Property(x => x.RowVersion).IsRowVersion();
+
+        b.HasOne(x => x.Broadcast).WithMany(x => x.Recipients).HasForeignKey(x => x.BroadcastId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Restrict);
+
+        b.HasIndex(x => new { x.BroadcastId, x.Status });
+    }
+}

@@ -7,6 +7,7 @@ using ChurchManagement.Api.Models.Entities;
 using ChurchManagement.Api.Middleware;
 using ChurchManagement.Api.Services;
 using ChurchManagement.Api.Services.Email;
+using ChurchManagement.Api.Services.Sms;
 using ChurchManagement.Api.Services.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -26,6 +27,8 @@ public static class ServiceCollectionExtensions
         services.AddOptions<JwtOptions>().Bind(config.GetSection(JwtOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<EmailOptions>().Bind(config.GetSection(EmailOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SeedOptions>().Bind(config.GetSection(SeedOptions.SectionName));
+        // Runs fine without SMS; sending is refused until it is configured
+        services.AddOptions<SmsOptions>().Bind(config.GetSection(SmsOptions.SectionName));
         services.AddOptions<StorageOptions>().Bind(config.GetSection(StorageOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         return services;
     }
@@ -49,19 +52,19 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddIdentityAndJwt(this IServiceCollection services)
     {
         services.AddIdentityCore<ApplicationUser>(o =>
-            {
-                o.User.RequireUniqueEmail = true;
+        {
+            o.User.RequireUniqueEmail = true;
 
-                o.Password.RequiredLength = 10;
-                o.Password.RequireDigit = true;
-                o.Password.RequireLowercase = true;
-                o.Password.RequireUppercase = true;
-                o.Password.RequireNonAlphanumeric = true;
+            o.Password.RequiredLength = 10;
+            o.Password.RequireDigit = true;
+            o.Password.RequireLowercase = true;
+            o.Password.RequireUppercase = true;
+            o.Password.RequireNonAlphanumeric = true;
 
-                o.Lockout.AllowedForNewUsers = true;
-                o.Lockout.MaxFailedAccessAttempts = 5;
-                o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-            })
+            o.Lockout.AllowedForNewUsers = true;
+            o.Lockout.MaxFailedAccessAttempts = 5;
+            o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<AppDbContext>()
             .AddDefaultTokenProviders();
@@ -108,9 +111,15 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IHouseholdService, HouseholdService>();
         services.AddScoped<IMinistryService, MinistryService>();
         services.AddScoped<IGatheringService, GatheringService>();
+        services.AddScoped<IEventService, EventService>();
         services.AddScoped<IGivingService, GivingService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IAuthorizationHandler, MinistryManagerHandler>();
+        services.AddHttpClient<ISmsSender, HubtelSmsSender>(c => c.Timeout = TimeSpan.FromSeconds(30));
+        services.AddSingleton<ISmsQueue, SmsQueue>();
+        services.AddScoped<ISmsService, SmsService>();
+        services.AddScoped<SmsBroadcastProcessor>();
+        services.AddHostedService<SmsDispatcher>();
         return services;
     }
 
@@ -129,12 +138,12 @@ public static class ServiceCollectionExtensions
         services.AddExceptionHandler<GlobalExceptionHandler>();
 
         services.AddApiVersioning(o =>
-            {
-                o.DefaultApiVersion = new ApiVersion(1, 0);
-                o.AssumeDefaultVersionWhenUnspecified = true;
-                o.ReportApiVersions = true;
-                o.ApiVersionReader = new UrlSegmentApiVersionReader();
-            })
+        {
+            o.DefaultApiVersion = new ApiVersion(1, 0);
+            o.AssumeDefaultVersionWhenUnspecified = true;
+            o.ReportApiVersions = true;
+            o.ApiVersionReader = new UrlSegmentApiVersionReader();
+        })
             .AddMvc()
             .AddApiExplorer(o =>
             {
