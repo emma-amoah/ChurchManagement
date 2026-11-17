@@ -115,7 +115,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGivingService, GivingService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IAuthorizationHandler, MinistryManagerHandler>();
-        services.AddHttpClient<ISmsSender, HubtelSmsSender>(c => c.Timeout = TimeSpan.FromSeconds(30));
+        services.AddHttpClient<ISmsSender, BmsSmsSender>(c => c.Timeout = TimeSpan.FromSeconds(30));
         services.AddSingleton<ISmsQueue, SmsQueue>();
         services.AddScoped<ISmsService, SmsService>();
         services.AddScoped<SmsBroadcastProcessor>();

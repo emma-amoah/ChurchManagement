@@ -13,6 +13,7 @@ public interface IReportService
     Task<AttendanceSummaryDto> AttendanceSummaryAsync(DateRangeQuery range, CancellationToken ct);
     Task<GivingSummaryDto> GivingSummaryAsync(DateRangeQuery range, CancellationToken ct);
     Task<PurgeTokensResult> PurgeTokensAsync(int retainDays, CancellationToken ct);
+    Task<TrendsDto> TrendsAsync(int months, CancellationToken ct);
 }
 
 // Calls the stored procedures created by the AddStoredProcedures migration. Parameters are always real SqlParameters, never string-built SQL.
@@ -20,6 +21,7 @@ public interface IReportService
 public class ReportService(AppDbContext db, TimeProvider time) : IReportService
 {
     private const int MaxRangeDays = 366;
+    private const int MaxTrendMonths = 12;
 
     private DateOnly Today => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 
@@ -96,6 +98,31 @@ public class ReportService(AppDbContext db, TimeProvider time) : IReportService
         };
     }
 
+    public async Task<TrendsDto> TrendsAsync(int months, CancellationToken ct)
+    {
+        if (months is < 1 or > MaxTrendMonths)
+            throw new BadRequestException($"'months' must be between 1 and {MaxTrendMonths}.");
+
+        var rows = await db.Database
+            .SqlQueryRaw<TrendRow>("EXEC dbo.usp_GetMonthlyTrends @Months, @Today",
+                new SqlParameter("@Months", SqlDbType.Int) { Value = months }, DateParam("@Today", Today))
+            .ToListAsync(ct);
+
+        return new TrendsDto
+        {
+            Months = months,
+            Points = rows.Select(r => new MonthlyTrendPointDto
+            {
+                Month = r.MonthStart,
+                ActiveMembers = r.ActiveMembers,
+                Visitors = r.Visitors,
+                Households = r.Households,
+                ActiveMinistries = r.ActiveMinistries,
+                Giving = r.Giving,
+                Contributions = r.Contributions
+            }).ToList()
+        };
+    }
     public async Task<PurgeTokensResult> PurgeTokensAsync(int retainDays, CancellationToken ct)
     {
         // A scalar result must come back as a column named "Value" for SqlQueryRaw<int>.
@@ -143,6 +170,17 @@ public class ReportService(AppDbContext db, TimeProvider time) : IReportService
         public int MemberAttendance { get; set; }
         public int Visitors { get; set; }
         public int TotalAttendance { get; set; }
+    }
+
+    internal sealed class TrendRow
+    {
+        public DateOnly MonthStart { get; set; }
+        public int ActiveMembers { get; set; }
+        public int Visitors { get; set; }
+        public int Households { get; set; }
+        public int ActiveMinistries { get; set; }
+        public decimal Giving { get; set; }
+        public int Contributions { get; set; }
     }
 
     internal sealed class GivingRow

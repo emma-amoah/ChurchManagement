@@ -2,6 +2,7 @@
 /ChurchManagement.API/appsettings.json
 /ChurchManagement.API/appsettings.Development.json
 /ChurchManagement.API/output
+/ChurchManagement.Api/.env
 
 # Build artifacts
 bin/

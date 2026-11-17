@@ -35,6 +35,14 @@ public class ReportsController(IReportService reports) : ControllerBase
     public async Task<ActionResult<GivingSummaryDto>> GivingSummary([FromQuery] DateRangeQuery range, CancellationToken ct) =>
         Ok(await reports.GivingSummaryAsync(range, ct));
 
+    // Month-end counts and giving totals for the dashboard's trend lines, in one call. Totals only.
+    [HttpGet("trends")]
+    [Authorize(Policy = Policies.DirectoryReaders)]
+    [ProducesResponseType(typeof(TrendsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<TrendsDto>> Trends([FromQuery] int months = 6, CancellationToken ct = default) =>
+        Ok(await reports.TrendsAsync(months, ct));
+
     // Housekeeping: deletes old expired/revoked refresh tokens
     [HttpPost("purge-tokens")]
     [Authorize(Policy = Policies.AdminOnly)]

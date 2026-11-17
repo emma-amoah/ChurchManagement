@@ -24,6 +24,9 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
     <!-- Pinned on purpose: Swashbuckle 6.9.0 is the version that works with this setup. Do not float it. -->
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.9.0" />
+    <None Include="..\sql\procedures\*.sql" Link="sql\procedures\%(Filename)%(Extension)">
+    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>

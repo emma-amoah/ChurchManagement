@@ -1,7 +1,11 @@
 using ChurchManagement.Api.Extensions;
 using ChurchManagement.Api.Middleware;
+using ChurchManagement.Api.Helpers;
 
 var builder = WebApplication.CreateBuilder(args);
+
+DotEnv.Load(Path.Combine(builder.Environment.ContentRootPath, ".env"));
+builder.Configuration.AddEnvironmentVariables();
 
 builder.Services
     .AddValidatedOptions(builder.Configuration)
@@ -14,8 +18,8 @@ builder.Services
 var app = builder.Build();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
-app.UseExceptionHandler();   // GlobalExceptionHandler turns exceptions into ProblemDetails
-app.UseStatusCodePages();    // 401 / 403 / 404 / 429 without a body also become ProblemDetails
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 if (!app.Environment.IsDevelopment())
     app.UseHsts();
@@ -39,7 +43,6 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// Liveness: is the process up? Readiness: can it reach the database?
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).AllowAnonymous();
 app.MapHealthChecks("/health", new() { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 

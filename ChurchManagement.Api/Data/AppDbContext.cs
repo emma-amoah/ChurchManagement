@@ -17,6 +17,7 @@ public class AppDbContext(
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Household> Households => Set<Household>();
     public DbSet<Member> Members => Set<Member>();
+    public DbSet<MembershipStatusChange> MembershipStatusHistory => Set<MembershipStatusChange>();
     public DbSet<Ministry> Ministries => Set<Ministry>();
     public DbSet<MinistryMember> MinistryMembers => Set<MinistryMember>();
     public DbSet<Gathering> Gatherings => Set<Gathering>();
@@ -92,5 +93,41 @@ public class AppDbContext(
                     break;
             }
         }
+        RecordMembershipStatusChanges(now, userId);
     }
+
+    // Keeps the member status history without any service having to remember it (same idea as the audit fields).
+    // A new member gets a first line (from nothing to its status); an existing member gets a line only when its status really changes.
+    private void RecordMembershipStatusChanges(DateTime now, Guid? userId)
+    {
+        foreach (var entry in ChangeTracker.Entries<Member>().ToList())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                MembershipStatusHistory.Add(new MembershipStatusChange
+                {
+                    Member = entry.Entity,
+                    FromStatus = null,
+                    ToStatus = entry.Entity.MembershipStatus,
+                    ChangedAt = now,
+                    ChangedBy = userId
+                });
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                var status = entry.Property(m => m.MembershipStatus);
+                if (!status.IsModified || status.OriginalValue == status.CurrentValue) continue;
+
+                MembershipStatusHistory.Add(new MembershipStatusChange
+                {
+                    MemberId = entry.Entity.Id,
+                    FromStatus = status.OriginalValue,
+                    ToStatus = status.CurrentValue,
+                    ChangedAt = now,
+                    ChangedBy = userId
+                });
+            }
+        }
+    }
+
 }

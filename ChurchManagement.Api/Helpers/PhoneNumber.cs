@@ -55,4 +55,14 @@ public static class PhoneNumber
 
         return false;
     }
+
+    // The local way of writing a number, which is what some providers expect: 233241234567 -> 0241234567.
+    // Numbers from other countries are returned unchanged.
+    public static string ToLocal(string normalized, string defaultCountryCode)
+    {
+        var cc = defaultCountryCode.Trim().TrimStart('+');
+        return normalized.StartsWith(cc) && normalized.Length == cc.Length + 9
+            ? "0" + normalized[cc.Length..]
+            : normalized;
+    }
 }

@@ -64,6 +64,30 @@ public class GivingSummaryDto
     public string Currency { get; set; } = "GHS";
 }
 
+public class MonthlyTrendPointDto
+{
+    // First day of the month
+    public DateOnly Month { get; set; }
+
+    // Counts as they stood at the end of the month (today for the current month)
+    public int ActiveMembers { get; set; }
+    public int Visitors { get; set; }
+    public int Households { get; set; }
+    public int ActiveMinistries { get; set; }
+
+    // Totals for the month itself
+    public decimal Giving { get; set; }
+    public int Contributions { get; set; }
+}
+
+// Month-by-month figures for the dashboard's trend lines; oldest month first, the current month last
+public class TrendsDto
+{
+    public int Months { get; set; }
+    public IReadOnlyList<MonthlyTrendPointDto> Points { get; set; } = [];
+    public string Currency { get; set; } = "GHS";
+}
+
 public class PurgeTokensRequest
 {
     [Range(7, 365)]

@@ -648,6 +648,37 @@ namespace ChurchManagement.Api.Migrations
                     b.ToTable("Members", (string)null);
                 });
 
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.MembershipStatusChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ChangedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FromStatus")
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MemberId", "ChangedAt");
+
+                    b.ToTable("MembershipStatusHistory", (string)null);
+                });
+
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.Ministry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1146,6 +1177,17 @@ namespace ChurchManagement.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Household");
+                });
+
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.MembershipStatusChange", b =>
+                {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Member");
                 });
 
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.MinistryMember", b =>

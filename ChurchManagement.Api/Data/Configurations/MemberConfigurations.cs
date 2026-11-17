@@ -58,3 +58,24 @@ public class MemberConfiguration : IEntityTypeConfiguration<Member>
         b.HasIndex(m => m.MembershipStatus);
     }
 }
+
+public class MembershipStatusChangeConfiguration : IEntityTypeConfiguration<MembershipStatusChange>
+{
+    public void Configure(EntityTypeBuilder<MembershipStatusChange> b)
+    {
+        // Table name matches usp_GetMonthlyTrends
+        b.ToTable("MembershipStatusHistory");
+        b.Property(c => c.FromStatus).HasConversion<string>().HasMaxLength(15);
+        b.Property(c => c.ToStatus).HasConversion<string>().HasMaxLength(15);
+
+        b.HasOne(c => c.Member)
+            .WithMany()
+            .HasForeignKey(c => c.MemberId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Members are only ever soft-deleted; the history of an archived member is hidden from EF queries like the member itself
+        b.HasQueryFilter(c => !c.Member.IsDeleted);
+
+        b.HasIndex(c => new { c.MemberId, c.ChangedAt });
+    }
+}

@@ -13,6 +13,7 @@ namespace ChurchManagement.Api.Data;
 public class DatabaseInitializer(
     IServiceProvider services,
     IHostEnvironment environment,
+    IConfiguration configuration,
     ILogger<DatabaseInitializer> logger) : IHostedService
 {
     public async Task StartAsync(CancellationToken ct)
@@ -20,10 +21,25 @@ public class DatabaseInitializer(
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        if (environment.IsDevelopment())
+        if (configuration.GetValue("Database:ApplyMigrations", environment.IsDevelopment()))
         {
-            logger.LogInformation("Applying pending migrations (Development only)");
+            logger.LogInformation("Applying pending migrations");
             await db.Database.MigrateAsync(ct);
+        }
+
+        if (configuration.GetValue("Database:InstallProcedures", false))
+        {
+            try
+            {
+                await ProcedureInstaller.InstallAsync(db, logger, ct);
+            }
+            catch (Exception ex) when (!environment.IsDevelopment())
+            {
+                // Do not take the whole app down over the reports: log loudly and carry on. In Development it still fails fast.
+                logger.LogError(ex,
+                    "Could not install the stored procedures. Reports will fail until they are installed. " +
+                    "Give the app's database login permission to create procedures, or run sql/procedures/*.sql once and set Database:InstallProcedures=false.");
+            }
         }
 
         await SeedRolesAsync(scope.ServiceProvider, ct);

@@ -70,7 +70,7 @@ public class SmsService(
     public async Task<SmsBroadcastDto> CreateAsync(CreateSmsBroadcastRequest r, CancellationToken ct)
     {
         if (!options.Value.IsConfigured)
-            throw new BadRequestException("Text messaging is not set up yet. Add the Hubtel credentials and Sender ID in the API settings, then try again.");
+            throw new BadRequestException("Text messaging is not set up yet. Add the BMS API key and Sender ID");
 
         var message = r.Message.Trim();
         ValidateTemplate(message);
