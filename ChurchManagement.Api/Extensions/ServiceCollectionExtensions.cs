@@ -27,7 +27,7 @@ public static class ServiceCollectionExtensions
         services.AddOptions<JwtOptions>().Bind(config.GetSection(JwtOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<EmailOptions>().Bind(config.GetSection(EmailOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SeedOptions>().Bind(config.GetSection(SeedOptions.SectionName));
-        // Runs fine without SMS; sending is refused until it is configured
+        services.AddOptions<BrevoOptions>().Bind(config.GetSection(BrevoOptions.SectionName));
         services.AddOptions<SmsOptions>().Bind(config.GetSection(SmsOptions.SectionName));
         services.AddOptions<StorageOptions>().Bind(config.GetSection(StorageOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         return services;
@@ -104,7 +104,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
-        services.AddScoped<IEmailSender, FileEmailSender>();
+        services.AddScoped<FileEmailSender>();
+        services.AddHttpClient<BrevoEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(20));
+        services.AddScoped<IEmailSender>(sp =>
+            string.Equals(sp.GetRequiredService<IOptions<EmailOptions>>().Value.Provider, "Brevo", StringComparison.OrdinalIgnoreCase)
+                ? sp.GetRequiredService<BrevoEmailSender>()
+                : sp.GetRequiredService<FileEmailSender>());
         services.AddScoped<IUserNameLookup, UserNameLookup>();
         services.AddScoped<IFileStorage, LocalFileStorage>();
         services.AddScoped<IMemberService, MemberService>();
@@ -120,6 +125,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISmsService, SmsService>();
         services.AddScoped<SmsBroadcastProcessor>();
         services.AddHostedService<SmsDispatcher>();
+        services.AddScoped<IChurchProfileService, ChurchProfileService>();
         return services;
     }
 

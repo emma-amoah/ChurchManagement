@@ -24,6 +24,9 @@ public class EmailOptions
     // Dev email outbox: messages are written here as .txt files (relative to the content root)
     [Required] public string OutboxPath { get; set; } = "App_Data/outbox";
 
+    // "File" writes emails to the outbox folder (development). "Brevo" sends them for real.
+    public string Provider { get; set; } = "File";
+
     // Base URL of the front end, used to build password-reset links
     [Required] public string FrontendBaseUrl { get; set; } = "http://localhost:3000";
 }

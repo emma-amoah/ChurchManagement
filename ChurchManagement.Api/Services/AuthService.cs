@@ -25,7 +25,7 @@ public class AuthService(
     AppDbContext db,
     UserManager<ApplicationUser> userManager,
     ITokenService tokens,
-    IEmailSender email,
+    IServiceScopeFactory scopeFactory,
     IOptions<JwtOptions> jwtOptions,
     IOptions<EmailOptions> emailOptions,
     TimeProvider time,
@@ -149,10 +149,10 @@ public class AuthService(
         var link = $"{emailOptions.Value.FrontendBaseUrl.TrimEnd('/')}/reset-password" +
                    $"?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(token)}";
 
-        await email.SendAsync(user.Email!, "Reset your password",
+        SendInBackground(user.Email!, "Reset your password",
             $"Hello {user.FullName},{Environment.NewLine}{Environment.NewLine}" +
             $"Use this link to reset your password. It expires in one hour:{Environment.NewLine}{link}{Environment.NewLine}{Environment.NewLine}" +
-            "If you did not ask for this, ignore this message.", ct);
+            "If you did not ask for this, ignore this message.");
     }
 
     public async Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken ct)
@@ -173,6 +173,10 @@ public class AuthService(
         await userManager.SetLockoutEndDateAsync(user, null);
         await userManager.ResetAccessFailedCountAsync(user);
         await RevokeAllAsync(user.Id, ct);
+        SendInBackground(user.Email!, "Your password was changed",
+            $"Hello {user.FullName},{Environment.NewLine}{Environment.NewLine}" +
+            $"Your password was changed on {time.GetUtcNow():dd MMM yyyy 'at' HH:mm} UTC and every device was signed out.{Environment.NewLine}{Environment.NewLine}" +
+            "If this was not you, contact your church administrator straight away.");
         logger.LogInformation("User {UserId} reset their password", user.Id);
     }
 
@@ -222,5 +226,22 @@ public class AuthService(
     {
         if (!result.Succeeded)
             throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
+    }
+
+    private void SendInBackground(string to, string subject, string body)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var scope = scopeFactory.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<IEmailSender>()
+                    .SendAsync(to, subject, body, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Email \"{Subject}\" could not be sent", subject);
+            }
+        });
     }
 }

@@ -57,7 +57,7 @@ public class ConfigureSwaggerOptions(IApiVersionDescriptionProvider provider) : 
         {
             options.SwaggerDoc(description.GroupName, new OpenApiInfo
             {
-                Title = "Church Management API",
+                Title = "OVERSEER API",
                 Version = description.ApiVersion.ToString(),
                 Description = "Members, ministries, services & attendance, and giving for a single church."
             });

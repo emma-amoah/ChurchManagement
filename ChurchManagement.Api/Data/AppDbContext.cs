@@ -28,6 +28,7 @@ public class AppDbContext(
     public DbSet<GivingRecord> GivingRecords => Set<GivingRecord>();
     public DbSet<SmsBroadcast> SmsBroadcasts => Set<SmsBroadcast>();
     public DbSet<SmsRecipient> SmsRecipients => Set<SmsRecipient>();
+    public DbSet<ChurchProfile> ChurchProfiles => Set<ChurchProfile>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
