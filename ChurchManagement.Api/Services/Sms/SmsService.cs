@@ -1,3 +1,4 @@
+using ChurchManagement.Api.Services.Platform;
 using System.Text.RegularExpressions;
 using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Dtos;
@@ -24,7 +25,8 @@ public class SmsService(
     ISmsQueue queue,
     IOptions<SmsOptions> options,
     TimeProvider time,
-    IUserNameLookup names) : ISmsService
+    IUserNameLookup names,
+    IEntitlementService entitlements) : ISmsService
 {
     private static readonly Regex Placeholder = new(@"\{(\w+)\}", RegexOptions.Compiled);
     private static readonly string[] KnownPlaceholders = ["FirstName", "FullName"];
@@ -69,6 +71,7 @@ public class SmsService(
 
     public async Task<SmsBroadcastDto> CreateAsync(CreateSmsBroadcastRequest r, CancellationToken ct)
     {
+        await entitlements.RequireMessagingAsync(ct);
         if (!options.Value.IsConfigured)
             throw new BadRequestException("Text messaging is not set up yet. Add the BMS API key and Sender ID");
 

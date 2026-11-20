@@ -1,3 +1,4 @@
+using ChurchManagement.Api.Services.Platform;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Models;
@@ -20,11 +21,16 @@ public interface IUserService
 public class UserService(
     AppDbContext db,
     UserManager<ApplicationUser> userManager,
-    TimeProvider time) : IUserService
+    TimeProvider time,
+    IEntitlementService entitlements) : IUserService
 {
     public async Task<PagedResult<UserDto>> ListAsync(UserListQuery query, CancellationToken ct)
     {
         var users = db.Users.AsNoTracking();
+
+        // The platform account belongs to OVERSEER, not to any church, so it never appears in a church's list
+        users = users.Where(u => !db.UserRoles.Any(ur =>
+            ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == Roles.SuperAdmin)));
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -67,11 +73,13 @@ public class UserService(
     {
         var user = await userManager.FindByIdAsync(id.ToString())
                    ?? throw new NotFoundException("User not found.");
+        if (await userManager.IsInRoleAsync(user, Roles.SuperAdmin)) throw new NotFoundException("User not found.");
         return ToDto(user, await userManager.GetRolesAsync(user));
     }
 
     public async Task<UserDto> CreateAsync(CreateUserRequest request, CancellationToken ct)
     {
+        await entitlements.RequireUserRoomAsync(ct);
         var email = request.Email.Trim();
         if (await userManager.FindByEmailAsync(email) is not null)
             throw new ConflictException("An account with this email already exists.");
@@ -102,6 +110,7 @@ public class UserService(
 
         var user = await userManager.FindByIdAsync(id.ToString())
                    ?? throw new NotFoundException("User not found.");
+        if (await userManager.IsInRoleAsync(user, Roles.SuperAdmin)) throw new NotFoundException("User not found.");
 
         var current = await userManager.GetRolesAsync(user);
         if (current.Contains(Roles.Admin) && role != Roles.Admin && await CountActiveAdminsAsync(ct) <= 1)
@@ -123,6 +132,7 @@ public class UserService(
 
         var user = await userManager.FindByIdAsync(id.ToString())
                    ?? throw new NotFoundException("User not found.");
+        if (await userManager.IsInRoleAsync(user, Roles.SuperAdmin)) throw new NotFoundException("User not found.");
         var roles = await userManager.GetRolesAsync(user);
 
         if (!isActive && roles.Contains(Roles.Admin) && user.IsActive && await CountActiveAdminsAsync(ct) <= 1)

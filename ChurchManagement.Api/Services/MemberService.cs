@@ -1,3 +1,4 @@
+using ChurchManagement.Api.Services.Platform;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Models;
@@ -36,7 +37,8 @@ public class MemberService(
     TimeProvider time,
     IFileStorage storage,
     IOptions<StorageOptions> storageOptions,
-    IUserNameLookup names) : IMemberService
+    IUserNameLookup names,
+    IEntitlementService entitlements) : IMemberService
 {
     public async Task<PagedResult<MemberDto>> ListAsync(MemberListQuery query, CancellationToken ct)
     {
@@ -97,6 +99,7 @@ public class MemberService(
 
     public async Task<MemberDto> CreateAsync(CreateMemberRequest r, CancellationToken ct)
     {
+        await entitlements.RequireMemberRoomAsync(ct);
         await ValidateAsync(r, null, ct);
 
         var m = new Member();

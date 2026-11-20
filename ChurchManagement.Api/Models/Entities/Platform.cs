@@ -1,0 +1,70 @@
+namespace ChurchManagement.Api.Models.Entities;
+
+public enum BillingCycle { Monthly = 1, Yearly = 2 }
+
+// What was set by hand. The status people actually see is worked out from this and the dates (SubscriptionRules.Effective).
+public enum TenantStatus { Trial = 1, Active = 2, Suspended = 3, Cancelled = 4 }
+
+public enum PaymentMethod { MobileMoney = 1, BankTransfer = 2, Cash = 3, Card = 4, Other = 5 }
+
+// A subscription plan: its price and what it includes. Edited by the platform administrator.
+public class Plan : BaseEntity
+{
+    public string Code { get; set; } = string.Empty;      // "basic", "premium"
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public decimal MonthlyPrice { get; set; }
+    public decimal YearlyPrice { get; set; }
+    public string Currency { get; set; } = "GHS";
+
+    // What the plan includes. null = no limit.
+    public int? MaxMembers { get; set; }
+    public int? MaxUsers { get; set; }
+    public bool AllowMessaging { get; set; } = true;
+    public bool AllowCustomBranding { get; set; }
+
+    public bool IsActive { get; set; } = true;             // inactive plans cannot be chosen for new subscriptions
+    public int SortOrder { get; set; }
+}
+
+// A church that uses OVERSEER, with its plan and billing. "Tenant" in code, "church" on screen.
+// Today the data of the one church in this database is tied to the tenant marked IsDefault.
+// When the data gets a TenantId, every tenant gets its own slice.
+public class Tenant : BaseEntity
+{
+    public string Name { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;       // the church code typed at sign-in, lower case
+    public string? ContactName { get; set; }
+    public string? ContactEmail { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? Notes { get; set; }
+
+    public Guid PlanId { get; set; }
+    public Plan Plan { get; set; } = null!;
+    public BillingCycle BillingCycle { get; set; } = BillingCycle.Monthly;
+    public TenantStatus Status { get; set; } = TenantStatus.Trial;
+    public DateTime? TrialEndsAt { get; set; }
+    public DateTime? CurrentPeriodEnd { get; set; }        // paid up to here; null = no expiry
+    public string? SuspendedReason { get; set; }
+
+    public bool IsDefault { get; set; }
+
+    public ICollection<TenantPayment> Payments { get; set; } = [];
+}
+
+// Money received for a tenant. Recorded by hand (mobile money, bank transfer...) for now.
+public class TenantPayment : BaseEntity
+{
+    public Guid TenantId { get; set; }
+    public Tenant Tenant { get; set; } = null!;
+
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "GHS";
+    public PaymentMethod Method { get; set; }
+    public string? Reference { get; set; }                 // transaction id or receipt number
+    public DateTime PaidAt { get; set; }
+    public BillingCycle BillingCycle { get; set; }
+    public DateTime PeriodStart { get; set; }
+    public DateTime PeriodEnd { get; set; }
+    public string? Note { get; set; }
+}

@@ -1,3 +1,4 @@
+using ChurchManagement.Api.Services.Platform;
 using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Models.Entities;
@@ -34,7 +35,7 @@ public interface IChurchProfileService
     Task<LogoFile?> GetLogoAsync(bool dark, CancellationToken ct);
 }
 
-public class ChurchProfileService(AppDbContext db) : IChurchProfileService
+public class ChurchProfileService(AppDbContext db, IEntitlementService entitlements) : IChurchProfileService
 {
     private async Task<ChurchProfile> LoadOrCreateAsync(CancellationToken ct)
     {
@@ -55,6 +56,7 @@ public class ChurchProfileService(AppDbContext db) : IChurchProfileService
 
     public async Task<BrandingDto> UpdateNameAsync(UpdateChurchProfileRequest request, CancellationToken ct)
     {
+        await entitlements.RequireBrandingAsync(ct);
         var name = request.Name?.Trim();
         if (name is { Length: > 80 }) throw new BadRequestException("The church name can be at most 80 characters.");
 
@@ -66,6 +68,7 @@ public class ChurchProfileService(AppDbContext db) : IChurchProfileService
 
     public async Task<BrandingDto> SetLogoAsync(Stream content, bool dark, CancellationToken ct)
     {
+        await entitlements.RequireBrandingAsync(ct);
         // Read at most one byte more than allowed, so an oversized upload is refused without loading all of it
         using var buffer = new MemoryStream();
         var chunk = new byte[16 * 1024];
@@ -98,6 +101,7 @@ public class ChurchProfileService(AppDbContext db) : IChurchProfileService
 
     public async Task<BrandingDto> RemoveLogoAsync(bool dark, CancellationToken ct)
     {
+        await entitlements.RequireBrandingAsync(ct);
         var profile = await LoadOrCreateAsync(ct);
         if (dark)
         {

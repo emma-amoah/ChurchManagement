@@ -1,3 +1,4 @@
+using ChurchManagement.Api.Services.Platform;
 using Asp.Versioning;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Services;
@@ -12,11 +13,17 @@ namespace ChurchManagement.Api.Controllers.V1;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/branding")]
 [AllowAnonymous]
-public class BrandingController(IChurchProfileService profile) : ControllerBase
+public class BrandingController(IChurchProfileService profile, IEntitlementService entitlements) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(BrandingDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<BrandingDto>> Get(CancellationToken ct) => Ok(await profile.GetAsync(ct));
+    public async Task<ActionResult<BrandingDto>> Get(CancellationToken ct)
+    {
+        // Without custom branding in the plan, everyone sees the OVERSEER name and logo
+        if (!(await entitlements.GetAsync(ct)).AllowCustomBranding)
+            return Ok(new BrandingDto(null, false, false, "0"));
+        return Ok(await profile.GetAsync(ct));
+    }
 
     // The picture itself. The version in the address changes with the logo, so it can be cached for a long time.
     [HttpGet("logo")]
@@ -24,6 +31,7 @@ public class BrandingController(IChurchProfileService profile) : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Logo([FromQuery] bool dark, CancellationToken ct)
     {
+        if (!(await entitlements.GetAsync(ct)).AllowCustomBranding) return NotFound();
         var logo = await profile.GetLogoAsync(dark, ct);
         if (logo is null) return NotFound();
         Response.Headers.CacheControl = "public, max-age=31536000, immutable";
