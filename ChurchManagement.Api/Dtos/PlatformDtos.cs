@@ -1,0 +1,196 @@
+using System.ComponentModel.DataAnnotations;
+using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models.Entities;
+
+namespace ChurchManagement.Api.Dtos;
+
+public class PlanDto
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public decimal MonthlyPrice { get; set; }
+    public decimal YearlyPrice { get; set; }
+    public string Currency { get; set; } = "GHS";
+    public int? MaxMembers { get; set; }
+    public int? MaxUsers { get; set; }
+    public bool AllowMessaging { get; set; }
+    public bool AllowCustomBranding { get; set; }
+    public bool IsActive { get; set; }
+    public int SortOrder { get; set; }
+    public int ChurchCount { get; set; }
+}
+
+public class PlanRequest
+{
+    // Only used when creating. A plan's code never changes.
+    [RegularExpression("^[a-z0-9][a-z0-9-]{1,28}$", ErrorMessage = "Use 2 to 29 lower-case letters, numbers or hyphens.")]
+    public string? Code { get; set; }
+
+    [Required, StringLength(60, MinimumLength = 2)]
+    public string Name { get; set; } = string.Empty;
+
+    [StringLength(300)]
+    public string? Description { get; set; }
+
+    [Range(0, 10_000_000)] public decimal MonthlyPrice { get; set; }
+    [Range(0, 100_000_000)] public decimal YearlyPrice { get; set; }
+
+    [Range(1, 1_000_000)] public int? MaxMembers { get; set; }
+    [Range(1, 100_000)] public int? MaxUsers { get; set; }
+    public bool AllowMessaging { get; set; } = true;
+    public bool AllowCustomBranding { get; set; }
+    public bool IsActive { get; set; } = true;
+    [Range(0, 1000)] public int SortOrder { get; set; }
+}
+
+public class TenantListQuery : PagedQuery
+{
+    [StringLength(100)]
+    public string? Search { get; set; }
+
+    // Trial, Active, PastDue, Expired, Suspended or Cancelled (the status as people see it)
+    [AllowedValues(null, "Trial", "Active", "PastDue", "Expired", "Suspended", "Cancelled")]
+    public string? Status { get; set; }
+}
+
+public class TenantListItemDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string PlanCode { get; set; } = string.Empty;
+    public string PlanName { get; set; } = string.Empty;
+    public string BillingCycle { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;           // as set by hand
+    public string EffectiveStatus { get; set; } = string.Empty;  // as it applies today
+    public DateTime? CurrentPeriodEnd { get; set; }
+    public DateTime? TrialEndsAt { get; set; }
+    public string? ContactName { get; set; }
+    public string? ContactEmail { get; set; }
+    public bool IsDefault { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class TenantDto : TenantListItemDto
+{
+    public Guid PlanId { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? Notes { get; set; }
+    public string? SuspendedReason { get; set; }
+    public IReadOnlyList<PaymentDto> Payments { get; set; } = [];
+}
+
+public class PaymentDto
+{
+    public Guid Id { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "GHS";
+    public string Method { get; set; } = string.Empty;
+    public string? Reference { get; set; }
+    public DateTime PaidAt { get; set; }
+    public string BillingCycle { get; set; } = string.Empty;
+    public DateTime PeriodStart { get; set; }
+    public DateTime PeriodEnd { get; set; }
+    public string? Note { get; set; }
+}
+
+public class CreateTenantRequest
+{
+    [Required, StringLength(120, MinimumLength = 2)]
+    public string Name { get; set; } = string.Empty;
+
+    // What the church types at sign-in
+    [Required, RegularExpression("^[a-z0-9][a-z0-9-]{2,29}$", ErrorMessage = "Use 3 to 30 lower-case letters, numbers or hyphens.")]
+    public string Code { get; set; } = string.Empty;
+
+    [StringLength(120)] public string? ContactName { get; set; }
+    [EmailAddress, StringLength(256)] public string? ContactEmail { get; set; }
+    [StringLength(30)] public string? ContactPhone { get; set; }
+    [StringLength(1000)] public string? Notes { get; set; }
+
+    [Required] public Guid PlanId { get; set; }
+    [AllowedValues("Monthly", "Yearly")] public string BillingCycle { get; set; } = "Monthly";
+
+    // 0 = start as an active, unpaid subscription; more than 0 = free trial of that many days
+    [Range(0, 90)] public int TrialDays { get; set; } = 14;
+}
+
+public class UpdateTenantRequest
+{
+    [Required, StringLength(120, MinimumLength = 2)]
+    public string Name { get; set; } = string.Empty;
+
+    [StringLength(120)] public string? ContactName { get; set; }
+    [EmailAddress, StringLength(256)] public string? ContactEmail { get; set; }
+    [StringLength(30)] public string? ContactPhone { get; set; }
+    [StringLength(1000)] public string? Notes { get; set; }
+}
+
+public class ChangePlanRequest
+{
+    [Required] public Guid PlanId { get; set; }
+    [AllowedValues("Monthly", "Yearly")] public string BillingCycle { get; set; } = "Monthly";
+}
+
+public class RecordPaymentRequest
+{
+    [Range(0.01, 100_000_000)] public decimal Amount { get; set; }
+
+    [AllowedValues("MobileMoney", "BankTransfer", "Cash", "Card", "Other")]
+    public string Method { get; set; } = "MobileMoney";
+
+    [StringLength(100)] public string? Reference { get; set; }
+
+    // Defaults to now
+    public DateTime? PaidAt { get; set; }
+
+    // How many months (or years, on a yearly plan) this payment covers
+    [Range(1, 24)] public int Periods { get; set; } = 1;
+
+    [StringLength(300)] public string? Note { get; set; }
+}
+
+public class ReasonRequest
+{
+    [Required, StringLength(300, MinimumLength = 5)]
+    public string Reason { get; set; } = string.Empty;
+}
+
+public class PlatformSummaryDto
+{
+    public int TotalChurches { get; set; }
+    public Dictionary<string, int> ByStatus { get; set; } = [];
+    public decimal MonthlyRecurring { get; set; }
+    public string Currency { get; set; } = "GHS";
+    public IReadOnlyList<TenantListItemDto> EndingSoon { get; set; } = [];
+    public IReadOnlyList<RecentPaymentDto> RecentPayments { get; set; } = [];
+}
+
+public class RecentPaymentDto
+{
+    public string ChurchName { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "GHS";
+    public DateTime PaidAt { get; set; }
+}
+
+// What the signed-in church is allowed to do. Returned to the web app so it can explain limits before they are hit.
+public class EntitlementsDto
+{
+    public string PlanCode { get; set; } = "unlimited";
+    public string PlanName { get; set; } = "OVERSEER";
+    public string ChurchName { get; set; } = string.Empty;
+    public string Status { get; set; } = "Active";
+    public DateTime? CurrentPeriodEnd { get; set; }
+    public DateTime? TrialEndsAt { get; set; }
+    public DateTime? GraceEndsAt { get; set; }
+    public bool ReadOnly { get; set; }
+    public bool AllowMessaging { get; set; } = true;
+    public bool AllowCustomBranding { get; set; } = true;
+    public int? MaxMembers { get; set; }
+    public int? MaxUsers { get; set; }
+    public int? MemberCount { get; set; }
+    public int? UserCount { get; set; }
+}

@@ -1,3 +1,4 @@
+using ChurchManagement.Api.Services.Platform;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
@@ -44,6 +45,7 @@ public class DatabaseInitializer(
 
         await SeedRolesAsync(scope.ServiceProvider, ct);
         await SeedAdminAsync(scope.ServiceProvider, ct);
+        await PlatformSeeder.SeedAsync(scope.ServiceProvider, logger, ct);
         await SeedGivingTypesAsync(db, ct);
     }
 

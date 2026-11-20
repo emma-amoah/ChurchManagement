@@ -38,6 +38,9 @@ public class SeedOptions
     public string? AdminEmail { get; set; }
     public string? AdminPassword { get; set; }
     public string AdminFullName { get; set; } = "System Administrator";
+    public string? SuperAdminEmail { get; set; }
+    public string? SuperAdminPassword { get; set; }
+    public string SuperAdminFullName { get; set; } = "OVERSEER Platform Administrator";
 }
 
 public class StorageOptions

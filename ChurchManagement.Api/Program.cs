@@ -40,6 +40,7 @@ app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<SubscriptionGuardMiddleware>();
 
 app.MapControllers();
 
