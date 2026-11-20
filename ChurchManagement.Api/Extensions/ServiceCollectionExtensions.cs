@@ -1,4 +1,5 @@
 using ChurchManagement.Api.Services.Platform;
+using ChurchManagement.Api.Services.Tenancy;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
@@ -128,6 +129,9 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<SmsDispatcher>();
         services.AddScoped<IChurchProfileService, ChurchProfileService>();
         services.AddMemoryCache();
+        services.AddScoped<ITenantContext, TenantContext>();
+        services.AddScoped<ITenantDirectory, TenantDirectory>();
+        services.AddScoped<ITenantProvisioner, TenantProvisioner>();
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<IPlatformService, PlatformService>();
         return services;

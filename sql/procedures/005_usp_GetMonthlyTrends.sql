@@ -17,12 +17,14 @@
     2. the status the member had BEFORE their first recorded change (their first line's FromStatus), else
     3. for a member with no history lines at all (added before history existed), the current status.
   A member only counts from the day their record was created, and stops counting once archived.
+  Tenant-aware: only ONE church (@TenantId). Safe to run again (CREATE OR ALTER).
   Limits: history is written from the day it was introduced; for earlier months the figures are an estimate
   built from creation and archive dates. A ministry's active/inactive switch is not logged, so past months use today's flag.
 */
 CREATE OR ALTER PROCEDURE dbo.usp_GetMonthlyTrends
-    @Months int,
-    @Today  date = NULL
+    @TenantId uniqueidentifier,
+    @Months   int,
+    @Today    date = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -66,7 +68,8 @@ BEGIN
                     THEN x.MembershipStatus END)
     FROM @MonthRows mr
     JOIN dbo.Members x
-      ON x.CreatedAt < mr.AsOfEnd
+      ON x.TenantId = @TenantId
+     AND x.CreatedAt < mr.AsOfEnd
      AND (x.IsDeleted = 0 OR x.DeletedAt >= mr.AsOfEnd);
 
     SELECT
@@ -76,22 +79,26 @@ BEGIN
         (SELECT COUNT(*) FROM @Status s WHERE s.MonthStart = mr.MonthStart AND s.Status = 'Visitor')   AS Visitors,
 
         (SELECT COUNT(*) FROM dbo.Households h
-          WHERE h.CreatedAt < mr.AsOfEnd
+          WHERE h.TenantId = @TenantId
+            AND h.CreatedAt < mr.AsOfEnd
             AND (h.IsDeleted = 0 OR h.DeletedAt >= mr.AsOfEnd))                                         AS Households,
 
         (SELECT COUNT(*) FROM dbo.Ministries mi
-          WHERE mi.IsActive = 1
+          WHERE mi.TenantId = @TenantId
+            AND mi.IsActive = 1
             AND mi.CreatedAt < mr.AsOfEnd
             AND (mi.IsDeleted = 0 OR mi.DeletedAt >= mr.AsOfEnd))                                       AS ActiveMinistries,
 
         ISNULL((SELECT SUM(r.Amount) FROM dbo.GivingRecords r
-                 WHERE r.IsDeleted = 0
+                 WHERE r.TenantId = @TenantId
+                   AND r.IsDeleted = 0
                    AND r.GivenOn >= mr.MonthStart
                    AND r.GivenOn <  mr.NextMonth
                    AND r.GivenOn <= @Today), 0)                                                         AS Giving,
 
         (SELECT COUNT(*) FROM dbo.GivingRecords r
-          WHERE r.IsDeleted = 0
+          WHERE r.TenantId = @TenantId
+            AND r.IsDeleted = 0
             AND r.GivenOn >= mr.MonthStart
             AND r.GivenOn <  mr.NextMonth
             AND r.GivenOn <= @Today)                                                                    AS Contributions

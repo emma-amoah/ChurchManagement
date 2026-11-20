@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
 using ChurchManagement.Api.Services;
+using ChurchManagement.Api.Services.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,7 @@ namespace ChurchManagement.Api.Data;
 public class AppDbContext(
     DbContextOptions<AppDbContext> options,
     ICurrentUser currentUser,
+    ITenantContext tenant,
     TimeProvider time)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
@@ -37,19 +39,43 @@ public class AppDbContext(
     {
         base.OnModelCreating(builder);
         builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
-        ApplySoftDeleteFilters(builder);
+        ApplyQueryFilters(builder);
     }
 
-    // Every ISoftDeletable entity automatically hides rows where IsDeleted = 1
-    private static void ApplySoftDeleteFilters(ModelBuilder builder)
+    // Read by the query filters below. EF re-reads it for every context, so each request sees its own church.
+    public Guid CurrentTenantId => tenant.TenantId;
+
+    // One filter per entity, built from the rules that apply to it:
+    //  - ISoftDeletable: rows with IsDeleted = 1 are hidden.
+    //  - ITenantOwned:   rows of other churches are hidden. With no church selected nothing is visible.
+    private void ApplyQueryFilters(ModelBuilder builder)
     {
-        foreach (var entityType in builder.Model.GetEntityTypes()
-                     .Where(t => typeof(ISoftDeletable).IsAssignableFrom(t.ClrType)))
+        foreach (var entityType in builder.Model.GetEntityTypes().ToList())
         {
-            var parameter = Expression.Parameter(entityType.ClrType, "e");
-            var isDeleted = Expression.Property(parameter, nameof(ISoftDeletable.IsDeleted));
-            var body = Expression.Equal(isDeleted, Expression.Constant(false));
-            builder.Entity(entityType.ClrType).HasQueryFilter(Expression.Lambda(body, parameter));
+            var clr = entityType.ClrType;
+            var softDeletable = typeof(ISoftDeletable).IsAssignableFrom(clr);
+            var tenantOwned = typeof(ITenantOwned).IsAssignableFrom(clr);
+            if (!softDeletable && !tenantOwned) continue;
+
+            var parameter = Expression.Parameter(clr, "e");
+            Expression? body = null;
+
+            if (softDeletable)
+            {
+                var isDeleted = Expression.Property(parameter, nameof(ISoftDeletable.IsDeleted));
+                body = Expression.Equal(isDeleted, Expression.Constant(false));
+            }
+
+            if (tenantOwned)
+            {
+                var rowTenant = Expression.Property(parameter, nameof(ITenantOwned.TenantId));
+                var currentTenant = Expression.Property(Expression.Constant(this), nameof(CurrentTenantId));
+                var sameChurch = Expression.Equal(rowTenant, currentTenant);
+                body = body is null ? sameChurch : Expression.AndAlso(body, sameChurch);
+                builder.Entity(clr).HasIndex(nameof(ITenantOwned.TenantId));
+            }
+
+            builder.Entity(clr).HasQueryFilter(Expression.Lambda(body!, parameter));
         }
     }
 
@@ -98,6 +124,26 @@ public class AppDbContext(
             }
         }
         RecordMembershipStatusChanges(now, userId);
+        StampTenant();
+    }
+
+    // Every new row of a church gets that church's id, and the id can never be changed afterwards.
+    // Runs last, so the status-history lines created just above are stamped too.
+    private void StampTenant()
+    {
+        foreach (var entry in ChangeTracker.Entries<ITenantOwned>().ToList())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                // Start-up and background work may set the church on the row itself; otherwise it is the request's church
+                if (entry.Entity.TenantId == Guid.Empty)
+                    entry.Entity.TenantId = tenant.Require();
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Property(e => e.TenantId).IsModified = false;
+            }
+        }
     }
 
     // Keeps the member status history without any service having to remember it (same idea as the audit fields).

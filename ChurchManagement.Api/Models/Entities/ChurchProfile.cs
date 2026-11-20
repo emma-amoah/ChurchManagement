@@ -1,9 +1,10 @@
 namespace ChurchManagement.Api.Models.Entities;
 
-// The church's own name and logo. One row today; when the API serves several churches this
-// becomes one row per church (add TenantId then). Who changed it and when comes from BaseEntity.
-public class ChurchProfile : BaseEntity
+// The church's own name and logo. One row per church. Who changed it and when comes from BaseEntity.
+public class ChurchProfile : BaseEntity, ITenantOwned
 {
+    public Guid TenantId { get; set; }
+
     public string? Name { get; set; }
 
     // Logo for light backgrounds, already resized by the web app. Stored as-is after a content check.

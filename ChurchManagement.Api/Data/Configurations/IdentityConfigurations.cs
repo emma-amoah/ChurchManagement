@@ -9,6 +9,7 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
     public void Configure(EntityTypeBuilder<ApplicationUser> b)
     {
         b.Property(u => u.FullName).IsRequired().HasMaxLength(150);
+        b.HasIndex(u => u.TenantId);
     }
 }
 

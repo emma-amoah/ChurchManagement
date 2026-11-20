@@ -12,7 +12,7 @@ public class GivingTypeConfiguration : IEntityTypeConfiguration<GivingType>
         b.Property(t => t.Name).IsRequired().HasMaxLength(80);
         b.Property(t => t.Description).HasMaxLength(300);
         b.Property(t => t.RowVersion).IsRowVersion();
-        b.HasIndex(t => t.Name).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(t => new { t.TenantId, t.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
     }
 }
 

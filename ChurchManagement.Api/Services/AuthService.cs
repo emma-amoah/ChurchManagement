@@ -4,6 +4,7 @@ using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Services.Email;
+using ChurchManagement.Api.Services.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -29,6 +30,8 @@ public class AuthService(
     IOptions<JwtOptions> jwtOptions,
     IOptions<EmailOptions> emailOptions,
     TimeProvider time,
+    ITenantContext tenant,
+    ITenantDirectory directory,
     ILogger<AuthService> logger) : IAuthService
 {
     private const string InvalidCredentials = "Invalid email or password.";
@@ -42,6 +45,10 @@ public class AuthService(
         if (await userManager.FindByEmailAsync(address) is not null)
             throw new ConflictException("An account with this email already exists.");
 
+        // Self-registration joins the church the request is for (its code, or the default church)
+        if (!tenant.HasTenant)
+            throw new BadRequestException("Church not found. Check the church code.");
+
         var user = new ApplicationUser
         {
             Id = Guid.CreateVersion7(),
@@ -49,7 +56,8 @@ public class AuthService(
             Email = address,
             FullName = request.FullName.Trim(),
             IsActive = true,
-            CreatedAt = Now
+            CreatedAt = Now,
+            TenantId = tenant.TenantId
         };
 
         // User + role are two writes: both or neither.
@@ -79,6 +87,16 @@ public class AuthService(
         // Checked after the password so a wrong password and an inactive account look the same to outsiders.
         if (!user.IsActive)
             throw new UnauthorizedException(InvalidCredentials);
+
+        // With a church code the account must belong to that church. Same message as a wrong password,
+        // so nobody can use the sign-in page to find out which church an email belongs to.
+        // The platform account (no church) is not tied to a code.
+        if (!string.IsNullOrWhiteSpace(request.ChurchCode) && user.TenantId is { } accountChurch)
+        {
+            var church = await directory.FindByCodeAsync(request.ChurchCode, ct);
+            if (church is null || church.Id != accountChurch)
+                throw new UnauthorizedException(InvalidCredentials);
+        }
 
         await userManager.ResetAccessFailedCountAsync(user);
 

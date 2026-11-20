@@ -15,7 +15,7 @@ public class HouseholdConfiguration : IEntityTypeConfiguration<Household>
         b.Property(h => h.RowVersion).IsRowVersion();
 
         // Unique among live rows only, so an archived household's name can be reused.
-        b.HasIndex(h => h.Name).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(h => new { h.TenantId, h.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
     }
 }
 
@@ -51,7 +51,7 @@ public class MemberConfiguration : IEntityTypeConfiguration<Member>
             .HasForeignKey(m => m.UserId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        b.HasIndex(m => m.Email).IsUnique().HasFilter("[Email] IS NOT NULL AND [IsDeleted] = 0");
+        b.HasIndex(m => new { m.TenantId, m.Email }).IsUnique().HasFilter("[Email] IS NOT NULL AND [IsDeleted] = 0");
         b.HasIndex(m => m.UserId).IsUnique().HasFilter("[UserId] IS NOT NULL AND [IsDeleted] = 0");
         b.HasIndex(m => new { m.LastName, m.FirstName });
         b.HasIndex(m => m.HouseholdId);

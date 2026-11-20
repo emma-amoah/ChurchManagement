@@ -1,7 +1,9 @@
 namespace ChurchManagement.Api.Models.Entities;
 
-public class Member : BaseEntity
+public class Member : BaseEntity, ITenantOwned
 {
+    public Guid TenantId { get; set; }
+
     public string FirstName { get; set; } = string.Empty;
     public string? OtherNames { get; set; }
     public string LastName { get; set; } = string.Empty;

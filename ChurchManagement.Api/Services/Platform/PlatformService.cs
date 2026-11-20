@@ -1,7 +1,11 @@
 using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Helpers;
+using System.Security.Cryptography;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
+using ChurchManagement.Api.Services.Tenancy;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChurchManagement.Api.Services.Platform;
@@ -25,7 +29,13 @@ public interface IPlatformService
     Task<TenantDto> CancelAsync(Guid id, string reason, CancellationToken ct);
 }
 
-public class PlatformService(AppDbContext db, IEntitlementService entitlements, TimeProvider time) : IPlatformService
+public class PlatformService(
+    AppDbContext db,
+    IEntitlementService entitlements,
+    ITenantProvisioner provisioner,
+    UserManager<ApplicationUser> userManager,
+    IAuthService auth,
+    TimeProvider time) : IPlatformService
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -146,6 +156,12 @@ public class PlatformService(AppDbContext db, IEntitlementService entitlements, 
         if (await db.Tenants.AnyAsync(t => t.Code == code, ct)) throw new ConflictException("This church code is already taken.");
 
         var plan = await ActivePlanAsync(r.PlanId, ct);
+
+        // Checked before anything is saved, so a taken email never leaves a church without its administrator
+        var adminEmail = Clean(r.AdminEmail);
+        if (adminEmail is not null && await userManager.FindByEmailAsync(adminEmail) is not null)
+            throw new ConflictException("An account with the administrator's email already exists.");
+
         var now = Now;
         var tenant = new Tenant
         {
@@ -164,7 +180,38 @@ public class PlatformService(AppDbContext db, IEntitlementService entitlements, 
         };
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync(ct);
+
+        await provisioner.ProvisionAsync(tenant.Id, ct);
+        if (adminEmail is not null) await InviteFirstAdministratorAsync(tenant, adminEmail, Clean(r.AdminFullName), ct);
+
         return await LoadDtoAsync(tenant.Id, ct);
+    }
+
+    // Creates the church's first administrator with a password nobody knows, then emails a link to set their own.
+    private async Task InviteFirstAdministratorAsync(Tenant tenant, string email, string? fullName, CancellationToken ct)
+    {
+        var user = new ApplicationUser
+        {
+            Id = Guid.CreateVersion7(),
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            FullName = fullName ?? tenant.ContactName ?? "Church Administrator",
+            IsActive = true,
+            CreatedAt = Now,
+            TenantId = tenant.Id
+        };
+
+        // Long random value that meets the password rules; it is never shown or stored anywhere else
+        var throwAway = "Aa1!" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        var create = await userManager.CreateAsync(user, throwAway);
+        if (!create.Succeeded)
+            throw new BadRequestException("The church was created, but its administrator could not be: " +
+                                          string.Join(" ", create.Errors.Select(e => e.Description)));
+        await userManager.AddToRoleAsync(user, Roles.Admin);
+
+        // Same email as "forgot password": a link that lets them choose their own password
+        await auth.ForgotPasswordAsync(email, ct);
     }
 
     public async Task<TenantDto> UpdateTenantAsync(Guid id, UpdateTenantRequest r, CancellationToken ct)

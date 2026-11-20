@@ -12,7 +12,7 @@ public class MinistryConfiguration : IEntityTypeConfiguration<Ministry>
         b.Property(m => m.Name).IsRequired().HasMaxLength(100);
         b.Property(m => m.Description).HasMaxLength(500);
         b.Property(m => m.RowVersion).IsRowVersion();
-        b.HasIndex(m => m.Name).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(m => new { m.TenantId, m.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
     }
 }
 
@@ -44,7 +44,7 @@ public class GatheringConfiguration : IEntityTypeConfiguration<Gathering>
         b.Property(g => g.Type).HasConversion<string>().HasMaxLength(20);
         b.Property(g => g.RowVersion).IsRowVersion();
 
-        b.HasIndex(g => new { g.Date, g.Type, g.Title }).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(g => new { g.TenantId, g.Date, g.Type, g.Title }).IsUnique().HasFilter("[IsDeleted] = 0");
         b.HasIndex(g => g.Date);
     }
 }
