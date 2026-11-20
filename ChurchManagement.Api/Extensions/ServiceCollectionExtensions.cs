@@ -1,3 +1,4 @@
+using ChurchManagement.Api.Services.Activity;
 using ChurchManagement.Api.Services.Platform;
 using ChurchManagement.Api.Services.Tenancy;
 using System.Text.Json.Serialization;
@@ -46,7 +47,15 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddSingleton(TimeProvider.System);
 
-        services.AddDbContext<AppDbContext>(o => o.UseSqlServer(connectionString));
+        services.AddOptions<ActivityLogOptions>().Bind(config.GetSection(ActivityLogOptions.SectionName));
+        services.AddSingleton<ActivityLogChannel>();
+        services.AddSingleton<IActivityLog>(sp => sp.GetRequiredService<ActivityLogChannel>());
+        services.AddSingleton<ActivityAuditInterceptor>();
+        services.AddHostedService<ActivityLogWriter>();
+
+        services.AddDbContext<AppDbContext>((sp, o) => o
+            .UseSqlServer(connectionString)
+            .AddInterceptors(sp.GetRequiredService<ActivityAuditInterceptor>()));
         services.AddHostedService<DatabaseInitializer>();
         return services;
     }
@@ -134,6 +143,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<IPlatformService, PlatformService>();
+        services.AddScoped<IActivityLogService, ActivityLogService>();
         return services;
     }
 
