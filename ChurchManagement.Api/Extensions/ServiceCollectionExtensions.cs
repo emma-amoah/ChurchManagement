@@ -14,6 +14,7 @@ using ChurchManagement.Api.Services.Sms;
 using ChurchManagement.Api.Services.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -174,6 +175,17 @@ public static class ServiceCollectionExtensions
                 o.GroupNameFormat = "'v'VVV";
                 o.SubstituteApiVersionInUrl = true;
             });
+
+        // Behind Azure App Service (or any reverse proxy) every request arrives from the proxy. Without this the API sees
+        // the proxy's address as the client (so the sign-in rate limit would be shared by ALL users) and sees plain http
+        // (so HTTPS redirection can loop). The app is only reachable through the platform's proxy, so any proxy is trusted.
+        services.Configure<ForwardedHeadersOptions>(o =>
+        {
+            o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            o.KnownIPNetworks.Clear();
+            o.KnownProxies.Clear();
+            o.ForwardLimit = 1;
+        });
 
         // CORS: only the origins listed in configuration. Never AllowAnyOrigin.
         var origins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
