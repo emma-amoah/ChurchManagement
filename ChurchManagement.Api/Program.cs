@@ -18,6 +18,7 @@ builder.Services
 var app = builder.Build();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<ActivityLoggingMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

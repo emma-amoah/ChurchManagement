@@ -34,6 +34,7 @@ public class AppDbContext(
     public DbSet<Plan> Plans => Set<Plan>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantPayment> TenantPayments => Set<TenantPayment>();
+    public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

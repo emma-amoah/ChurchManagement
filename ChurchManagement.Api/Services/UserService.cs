@@ -1,3 +1,4 @@
+using ChurchManagement.Api.Services.Activity;
 using ChurchManagement.Api.Services.Platform;
 using ChurchManagement.Api.Services.Tenancy;
 using ChurchManagement.Api.Helpers;
@@ -24,7 +25,9 @@ public class UserService(
     UserManager<ApplicationUser> userManager,
     TimeProvider time,
     ITenantContext tenant,
-    IEntitlementService entitlements) : IUserService
+    IEntitlementService entitlements,
+    IActivityLog activity,
+    IHttpContextAccessor http) : IUserService
 {
     // Accounts are not filtered by AppDbContext (sign-in has to find them first), so every lookup by id checks the church here.
     // The platform account has no church, so a church can never see or change it, and it can still read itself.
@@ -110,6 +113,7 @@ public class UserService(
         Ensure(await userManager.CreateAsync(user, request.Password));
         Ensure(await userManager.AddToRoleAsync(user, request.Role));
         await tx.CommitAsync(ct);
+        Audit($"Created the account of {user.FullName} ({request.Role})", user);
 
         return ToDto(user, [request.Role]);
     }
@@ -132,6 +136,7 @@ public class UserService(
             Ensure(await userManager.RemoveFromRolesAsync(user, current));
         Ensure(await userManager.AddToRoleAsync(user, role));
         await tx.CommitAsync(ct);
+        Audit($"Changed the role of {user.FullName} to {role}", user);
 
         return ToDto(user, [role]);
     }
@@ -161,8 +166,23 @@ public class UserService(
                 .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
         }
 
+        Audit(isActive ? $"Activated the account of {user.FullName}" : $"Deactivated the account of {user.FullName}", user);
         return ToDto(user, roles);
     }
+
+    // Account changes are not covered by the automatic data audit (Identity tables), so they are noted here
+    private void Audit(string summary, ApplicationUser target) => activity.Write(new ActivityLog
+    {
+        At = time.GetUtcNow().UtcDateTime,
+        TenantId = target.TenantId,
+        UserId = http.HttpContext?.User.FindFirst("sub") is { } sub && Guid.TryParse(sub.Value, out var id) ? id : null,
+        UserName = http.HttpContext?.User.FindFirst("name")?.Value,
+        Category = ActivityCategory.User,
+        Level = ActivityLevel.Info,
+        Summary = summary,
+        TraceId = http.HttpContext?.TraceIdentifier,
+        Details = $"Account id: {target.Id}"
+    });
 
     private Task<int> CountActiveAdminsAsync(CancellationToken ct) =>
         (from u in db.Users

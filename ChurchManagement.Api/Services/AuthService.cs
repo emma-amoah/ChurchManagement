@@ -3,6 +3,7 @@ using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
 using ChurchManagement.Api.Dtos;
+using ChurchManagement.Api.Services.Activity;
 using ChurchManagement.Api.Services.Email;
 using ChurchManagement.Api.Services.Tenancy;
 using Microsoft.AspNetCore.Identity;
@@ -32,6 +33,8 @@ public class AuthService(
     TimeProvider time,
     ITenantContext tenant,
     ITenantDirectory directory,
+    IActivityLog activity,
+    IHttpContextAccessor http,
     ILogger<AuthService> logger) : IAuthService
 {
     private const string InvalidCredentials = "Invalid email or password.";
@@ -72,21 +75,34 @@ public class AuthService(
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, string? ip, CancellationToken ct)
     {
-        var user = await userManager.FindByEmailAsync(request.Email.Trim())
-                   ?? throw new UnauthorizedException(InvalidCredentials);
+        var attempted = request.Email.Trim();
+        var user = await userManager.FindByEmailAsync(attempted);
+        if (user is null)
+        {
+            Audit(ActivityLevel.Warning, "Sign-in failed: no account with this email", null, attempted, tenant.HasTenant ? tenant.TenantId : null);
+            throw new UnauthorizedException(InvalidCredentials);
+        }
 
         if (await userManager.IsLockedOutAsync(user))
+        {
+            Audit(ActivityLevel.Warning, "Sign-in refused: account is locked", user);
             throw new UnauthorizedException("This account is temporarily locked. Try again later.");
+        }
 
         if (!await userManager.CheckPasswordAsync(user, request.Password))
         {
             await userManager.AccessFailedAsync(user); // counts toward lockout
+            var lockedNow = await userManager.IsLockedOutAsync(user);
+            Audit(ActivityLevel.Warning, lockedNow ? "Sign-in failed: wrong password, account is now locked" : "Sign-in failed: wrong password", user);
             throw new UnauthorizedException(InvalidCredentials);
         }
 
         // Checked after the password so a wrong password and an inactive account look the same to outsiders.
         if (!user.IsActive)
+        {
+            Audit(ActivityLevel.Warning, "Sign-in refused: account is deactivated", user);
             throw new UnauthorizedException(InvalidCredentials);
+        }
 
         // With a church code the account must belong to that church. Same message as a wrong password,
         // so nobody can use the sign-in page to find out which church an email belongs to.
@@ -95,13 +111,17 @@ public class AuthService(
         {
             var church = await directory.FindByCodeAsync(request.ChurchCode, ct);
             if (church is null || church.Id != accountChurch)
+            {
+                Audit(ActivityLevel.Warning, "Sign-in refused: church code does not match the account", user);
                 throw new UnauthorizedException(InvalidCredentials);
+            }
         }
 
         await userManager.ResetAccessFailedCountAsync(user);
 
         var response = await IssueTokensAsync(user, ip, replacing: null, ct);
         logger.LogInformation("User {UserId} logged in", user.Id);
+        Audit(ActivityLevel.Info, "Signed in", user);
         return response;
     }
 
@@ -155,6 +175,7 @@ public class AuthService(
 
         await RevokeAllAsync(userId, ct); // force every device to log in again
         logger.LogInformation("User {UserId} changed their password", userId);
+        Audit(ActivityLevel.Info, "Changed their password", user);
     }
 
     public async Task ForgotPasswordAsync(string address, CancellationToken ct)
@@ -196,6 +217,24 @@ public class AuthService(
             $"Your password was changed on {time.GetUtcNow():dd MMM yyyy 'at' HH:mm} UTC and every device was signed out.{Environment.NewLine}{Environment.NewLine}" +
             "If this was not you, contact your church administrator straight away.");
         logger.LogInformation("User {UserId} reset their password", user.Id);
+        Audit(ActivityLevel.Info, "Reset their password with an emailed link", user);
+    }
+
+    // One line in the church's activity log. Failed attempts matter most when a church says "we can't sign in".
+    private void Audit(ActivityLevel level, string summary, ApplicationUser? user, string? attemptedEmail = null, Guid? tenantId = null)
+    {
+        activity.Write(new ActivityLog
+        {
+            At = Now,
+            TenantId = user?.TenantId ?? tenantId,
+            UserId = user?.Id,
+            UserName = user?.FullName ?? attemptedEmail,
+            Category = ActivityCategory.Auth,
+            Level = level,
+            Summary = summary,
+            TraceId = http.HttpContext?.TraceIdentifier,
+            IpAddress = http.HttpContext?.Connection.RemoteIpAddress?.ToString()
+        });
     }
 
     private async Task<AuthResponse> IssueTokensAsync(ApplicationUser user, string? ip, RefreshToken? replacing, CancellationToken ct)
