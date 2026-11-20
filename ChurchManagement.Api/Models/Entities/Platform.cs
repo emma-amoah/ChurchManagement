@@ -5,7 +5,7 @@ public enum BillingCycle { Monthly = 1, Yearly = 2 }
 // What was set by hand. The status people actually see is worked out from this and the dates (SubscriptionRules.Effective).
 public enum TenantStatus { Trial = 1, Active = 2, Suspended = 3, Cancelled = 4 }
 
-public enum PaymentMethod { MobileMoney = 1, BankTransfer = 2, Cash = 3, Card = 4, Other = 5 }
+public enum TenantPaymentMethod { MobileMoney = 1, BankTransfer = 2, Cash = 3, Card = 4, Other = 5 }
 
 // A subscription plan: its price and what it includes. Edited by the platform administrator.
 public class Plan : BaseEntity
@@ -60,7 +60,7 @@ public class TenantPayment : BaseEntity
 
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "GHS";
-    public PaymentMethod Method { get; set; }
+    public TenantPaymentMethod Method { get; set; }
     public string? Reference { get; set; }                 // transaction id or receipt number
     public DateTime PaidAt { get; set; }
     public BillingCycle BillingCycle { get; set; }
