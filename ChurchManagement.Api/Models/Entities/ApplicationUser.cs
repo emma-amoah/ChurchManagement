@@ -6,6 +6,10 @@ public class ApplicationUser : IdentityUser<Guid>
 {
     public string FullName { get; set; } = string.Empty;
 
+    // The church this account belongs to. null only for the OVERSEER platform account (SuperAdmin).
+    // Not filtered automatically (sign-in must find the account first), so services check it by hand.
+    public Guid? TenantId { get; set; }
+
     // Deactivated users cannot log in and their refresh tokens are revoked
     public bool IsActive { get; set; } = true;
 

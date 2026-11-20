@@ -1,8 +1,10 @@
 namespace ChurchManagement.Api.Models.Entities;
 
 // Tithe, Offering, Building Fund... Seeded at startup; deactivated, never deleted
-public class GivingType : BaseEntity
+public class GivingType : BaseEntity, ITenantOwned
 {
+    public Guid TenantId { get; set; }
+
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
@@ -10,8 +12,10 @@ public class GivingType : BaseEntity
 
 // One counted collection (e.g. "Sunday 19 Oct offering"). The counters declare a total; the batch
 // can only be Closed when the records add up to exactly that total. Closed batches are frozen.
-public class GivingBatch : BaseEntity
+public class GivingBatch : BaseEntity, ITenantOwned
 {
+    public Guid TenantId { get; set; }
+
     public DateOnly Date { get; set; }
     public string? Description { get; set; }
 
@@ -27,8 +31,10 @@ public class GivingBatch : BaseEntity
 }
 
 // A single gift. MemberId is empty for anonymous gifts (e.g. the plate offering)
-public class GivingRecord : BaseEntity
+public class GivingRecord : BaseEntity, ITenantOwned
 {
+    public Guid TenantId { get; set; }
+
     public Guid BatchId { get; set; }
     public GivingBatch Batch { get; set; } = null!;
 

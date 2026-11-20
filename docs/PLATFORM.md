@@ -23,6 +23,6 @@
 3. Run the API. It seeds the Basic and Premium plans, a default church on Premium with no end date (nothing changes for the existing church) and the super admin account.
 
 ## Limits of this stage
-- Churches are recorded with plan and billing, but do not yet have separate data or users. That needs a `TenantId` on every table (next stage). Until then the plan rules apply to the single church marked `IsDefault`.
+- Separate data and users per church arrive in multi-tenant stage 1: see `docs/MULTI-TENANT.md`.
 - Payments are recorded by hand. No online payment is connected.
 - This code was written without a .NET compiler available: build it and run the tests before merging.

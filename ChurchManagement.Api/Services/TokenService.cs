@@ -39,6 +39,8 @@ public class TokenService(IOptions<JwtOptions> options, TimeProvider time) : ITo
             new("name", user.FullName),
             new("jti", Guid.NewGuid().ToString())
         };
+        // The church this account belongs to. The platform account has none.
+        if (user.TenantId is { } tenantId) claims.Add(new Claim("tid", tenantId.ToString()));
         claims.AddRange(roles.Select(r => new Claim("role", r)));
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.SigningKey));

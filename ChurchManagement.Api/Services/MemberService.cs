@@ -1,4 +1,5 @@
 using ChurchManagement.Api.Services.Platform;
+using ChurchManagement.Api.Services.Tenancy;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Models;
@@ -38,12 +39,13 @@ public class MemberService(
     IFileStorage storage,
     IOptions<StorageOptions> storageOptions,
     IUserNameLookup names,
-    IEntitlementService entitlements) : IMemberService
+    IEntitlementService entitlements,
+    ITenantContext tenant) : IMemberService
 {
     public async Task<PagedResult<MemberDto>> ListAsync(MemberListQuery query, CancellationToken ct)
     {
         IQueryable<Member> members = query.Archived
-            ? db.Members.IgnoreQueryFilters().Where(m => m.IsDeleted)
+            ? db.Members.IgnoreQueryFilters().Where(m => m.IsDeleted && m.TenantId == tenant.TenantId)
             : db.Members;
         members = members.AsNoTracking().Include(m => m.Household);
 
@@ -131,7 +133,7 @@ public class MemberService(
 
     public async Task<MemberDto> RestoreAsync(Guid id, CancellationToken ct)
     {
-        var m = await db.Members.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == id && x.IsDeleted, ct)
+        var m = await db.Members.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == id && x.IsDeleted && x.TenantId == tenant.TenantId, ct)
                 ?? throw new NotFoundException("Archived member not found.");
 
         // The unique rules may have been taken by someone else while this member was archived.
@@ -174,7 +176,7 @@ public class MemberService(
     {
         var m = await db.Members.FirstOrDefaultAsync(x => x.Id == memberId, ct)
                 ?? throw new NotFoundException("Member not found.");
-        if (!await db.Users.AnyAsync(u => u.Id == userId, ct))
+        if (!await db.Users.AnyAsync(u => u.Id == userId && u.TenantId == tenant.TenantId, ct))
             throw new NotFoundException("User not found.");
         if (m.UserId is not null && m.UserId != userId)
             throw new ConflictException("This member is already linked to a different user. Unlink first.");

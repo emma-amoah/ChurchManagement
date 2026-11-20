@@ -1,4 +1,5 @@
 using ChurchManagement.Api.Services.Platform;
+using ChurchManagement.Api.Services.Tenancy;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
@@ -28,7 +29,7 @@ public class DatabaseInitializer(
             await db.Database.MigrateAsync(ct);
         }
 
-        if (configuration.GetValue("Database:InstallProcedures", false))
+        if (configuration.GetValue("Database:InstallProcedures", environment.IsDevelopment()))
         {
             try
             {
@@ -44,9 +45,21 @@ public class DatabaseInitializer(
         }
 
         await SeedRolesAsync(scope.ServiceProvider, ct);
-        await SeedAdminAsync(scope.ServiceProvider, ct);
+
+        // Plans, the default church and the platform account first: everything after needs a church to belong to.
         await PlatformSeeder.SeedAsync(scope.ServiceProvider, logger, ct);
-        await SeedGivingTypesAsync(db, ct);
+
+        var provisioner = scope.ServiceProvider.GetRequiredService<ITenantProvisioner>();
+        var defaultTenant = await db.Tenants.AsNoTracking().Where(t => t.IsDefault).Select(t => (Guid?)t.Id).FirstOrDefaultAsync(ct);
+        if (defaultTenant is { } defaultId)
+        {
+            await provisioner.AdoptUnassignedDataAsync(defaultId, ct); // data from the single-church days
+            await SeedAdminAsync(scope.ServiceProvider, defaultId, ct);
+        }
+
+        // Every church gets its starting data (giving types)
+        foreach (var id in await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(ct))
+            await provisioner.ProvisionAsync(id, ct);
     }
 
     public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
@@ -66,22 +79,7 @@ public class DatabaseInitializer(
         }
     }
 
-    private static readonly string[] DefaultGivingTypes =
-        ["Tithe", "Offering", "Thanksgiving", "Building Fund", "Missions", "Welfare"];
-
-    private async Task SeedGivingTypesAsync(AppDbContext db, CancellationToken ct)
-    {
-        // Include archived rows so a deleted type is not silently re-created.
-        var existing = await db.GivingTypes.IgnoreQueryFilters().Select(t => t.Name).ToListAsync(ct);
-        var missing = DefaultGivingTypes.Where(n => !existing.Contains(n)).ToList();
-        if (missing.Count == 0) return;
-
-        db.GivingTypes.AddRange(missing.Select(n => new GivingType { Name = n }));
-        await db.SaveChangesAsync(ct);
-        logger.LogInformation("Seeded {Count} giving types", missing.Count);
-    }
-
-    private async Task SeedAdminAsync(IServiceProvider sp, CancellationToken ct)
+    private async Task SeedAdminAsync(IServiceProvider sp, Guid tenantId, CancellationToken ct)
     {
         var seed = sp.GetRequiredService<IOptions<SeedOptions>>().Value;
         var users = sp.GetRequiredService<UserManager<ApplicationUser>>();
@@ -94,6 +92,7 @@ public class DatabaseInitializer(
             return;
         }
 
+        // The first administrator belongs to the default church. Other churches get theirs from the back office.
         if ((await users.GetUsersInRoleAsync(Roles.Admin)).Count > 0) return;
 
         var admin = new ApplicationUser
@@ -104,7 +103,8 @@ public class DatabaseInitializer(
             EmailConfirmed = true,
             FullName = seed.AdminFullName,
             IsActive = true,
-            CreatedAt = time.GetUtcNow().UtcDateTime
+            CreatedAt = time.GetUtcNow().UtcDateTime,
+            TenantId = tenantId
         };
 
         var create = await users.CreateAsync(admin, seed.AdminPassword);

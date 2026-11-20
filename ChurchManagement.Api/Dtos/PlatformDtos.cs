@@ -115,6 +115,10 @@ public class CreateTenantRequest
 
     // 0 = start as an active, unpaid subscription; more than 0 = free trial of that many days
     [Range(0, 90)] public int TrialDays { get; set; } = 14;
+
+    // Optional: the church's first administrator. They get an email with a link to choose a password.
+    [EmailAddress, StringLength(256)] public string? AdminEmail { get; set; }
+    [StringLength(150)] public string? AdminFullName { get; set; }
 }
 
 public class UpdateTenantRequest

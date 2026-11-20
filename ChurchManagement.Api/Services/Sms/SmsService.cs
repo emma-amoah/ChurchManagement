@@ -1,4 +1,5 @@
 using ChurchManagement.Api.Services.Platform;
+using ChurchManagement.Api.Services.Tenancy;
 using System.Text.RegularExpressions;
 using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Dtos;
@@ -26,7 +27,8 @@ public class SmsService(
     IOptions<SmsOptions> options,
     TimeProvider time,
     IUserNameLookup names,
-    IEntitlementService entitlements) : ISmsService
+    IEntitlementService entitlements,
+    ITenantContext tenant) : ISmsService
 {
     private static readonly Regex Placeholder = new(@"\{(\w+)\}", RegexOptions.Compiled);
     private static readonly string[] KnownPlaceholders = ["FirstName", "FullName"];
@@ -105,7 +107,7 @@ public class SmsService(
 
         db.SmsBroadcasts.Add(broadcast);
         await db.SaveChangesAsync(ct);
-        queue.Enqueue(broadcast.Id); // the background worker takes it from here
+        queue.Enqueue(tenant.Require(), broadcast.Id); // the background worker takes it from here
 
         return await GetAsync(broadcast.Id, ct);
     }

@@ -3,8 +3,10 @@ using ChurchManagement.Api.Models;
 namespace ChurchManagement.Api.Models.Entities;
 
 // One text message campaign sent by an administrator (a reminder to everyone, a follow-up to visitors...)
-public class SmsBroadcast : BaseEntity
+public class SmsBroadcast : BaseEntity, ITenantOwned
 {
+    public Guid TenantId { get; set; }
+
     // What the admin typed, with placeholders such as {FirstName} still in it
     public string Message { get; set; } = string.Empty;
 
@@ -17,8 +19,10 @@ public class SmsBroadcast : BaseEntity
 }
 
 // One message to one phone number, and how it went
-public class SmsRecipient : BaseEntity
+public class SmsRecipient : BaseEntity, ITenantOwned
 {
+    public Guid TenantId { get; set; }
+
     public Guid BroadcastId { get; set; }
     public SmsBroadcast Broadcast { get; set; } = null!;
 
