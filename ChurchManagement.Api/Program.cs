@@ -17,6 +17,9 @@ builder.Services
 
 var app = builder.Build();
 
+// Must be first: everything after it (rate limiter, HTTPS redirect, activity log) needs the real client address and scheme
+app.UseForwardedHeaders();
+
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<ActivityLoggingMiddleware>();
 app.UseExceptionHandler();
