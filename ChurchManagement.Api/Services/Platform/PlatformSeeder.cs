@@ -38,7 +38,7 @@ public static class PlatformSeeder
         if (await db.Tenants.AnyAsync(t => t.IsDefault, ct)) return;
 
         var premium = await db.Plans.FirstAsync(p => p.Code == "premium", ct);
-        var profile = await db.ChurchProfiles.AsNoTracking().OrderBy(p => p.CreatedAt).FirstOrDefaultAsync(ct);
+        var profile = await db.ChurchProfiles.IgnoreQueryFilters().AsNoTracking().OrderBy(p => p.CreatedAt).FirstOrDefaultAsync(ct);
         db.Tenants.Add(new Tenant
         {
             Name = string.IsNullOrWhiteSpace(profile?.Name) ? "My church" : profile!.Name!,

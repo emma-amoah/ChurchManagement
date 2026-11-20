@@ -2,6 +2,7 @@ using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Models;
+using ChurchManagement.Api.Services.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -20,21 +21,30 @@ public interface IEntitlementService
     Task RequireMemberRoomAsync(CancellationToken ct);
     Task RequireUserRoomAsync(CancellationToken ct);
 
-    /// <summary>Forget the cached answer after the platform administrator changed a plan or subscription.</summary>
+    /// <summary>Forget the cached answers after the platform administrator changed a plan or subscription.</summary>
     void Invalidate();
 }
 
-// Until the data carries a TenantId, "the current church" is the tenant marked IsDefault.
-// With no such tenant (a fresh database before seeding) nothing is restricted, so the app never locks itself out.
-public class EntitlementService(AppDbContext db, IMemoryCache cache, TimeProvider time) : IEntitlementService
+// "The current church" is the one the request is for (ITenantContext). With no church, or a church that cannot be found,
+// nothing is restricted, so the app never locks itself out.
+public class EntitlementService(AppDbContext db, IMemoryCache cache, TimeProvider time, ITenantContext tenantContext) : IEntitlementService
 {
-    private const string CacheKey = "entitlements:default";
+    private const string KeyPrefix = "entitlements:";
+
+    // Answers are cached per church. A change by the platform administrator bumps this stamp, which makes every old answer unreachable.
+    private static long _generation;
+
+    private string CacheKey => $"{KeyPrefix}{Interlocked.Read(ref _generation)}:{tenantContext.TenantId:N}";
 
     public async Task<EntitlementsDto> GetAsync(CancellationToken ct)
     {
-        if (cache.TryGetValue(CacheKey, out EntitlementsDto? cached) && cached is not null) return Copy(cached);
+        var key = CacheKey;
+        if (cache.TryGetValue(key, out EntitlementsDto? cached) && cached is not null) return Copy(cached);
 
-        var tenant = await db.Tenants.AsNoTracking().Include(t => t.Plan).FirstOrDefaultAsync(t => t.IsDefault, ct);
+        var churchId = tenantContext.TenantId;
+        var tenant = tenantContext.HasTenant
+            ? await db.Tenants.AsNoTracking().Include(t => t.Plan).FirstOrDefaultAsync(t => t.Id == churchId, ct)
+            : null;
         var dto = new EntitlementsDto();
         if (tenant is not null)
         {
@@ -57,7 +67,7 @@ public class EntitlementService(AppDbContext db, IMemoryCache cache, TimeProvide
             };
         }
 
-        cache.Set(CacheKey, dto, TimeSpan.FromSeconds(30));
+        cache.Set(key, dto, TimeSpan.FromSeconds(30));
         return Copy(dto);
     }
 
@@ -95,12 +105,14 @@ public class EntitlementService(AppDbContext db, IMemoryCache cache, TimeProvide
             throw new PlanLimitException($"Your plan allows up to {max} user accounts. Contact OVERSEER to upgrade.");
     }
 
-    public void Invalidate() => cache.Remove(CacheKey);
+    public void Invalidate() => Interlocked.Increment(ref _generation);
 
-    // Platform administrators are not the church's users
-    private Task<int> CountUsersAsync(CancellationToken ct) =>
-        db.Users.CountAsync(u => !db.UserRoles.Any(ur =>
-            ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == Roles.SuperAdmin)), ct);
+    // Only this church's accounts (the platform account has no church)
+    private Task<int> CountUsersAsync(CancellationToken ct)
+    {
+        var churchId = tenantContext.TenantId;
+        return db.Users.CountAsync(u => u.TenantId == churchId, ct);
+    }
 
     private static EntitlementsDto Copy(EntitlementsDto e) => new()
     {

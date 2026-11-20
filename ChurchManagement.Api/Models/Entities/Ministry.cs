@@ -1,7 +1,9 @@
 namespace ChurchManagement.Api.Models.Entities;
 
-public class Ministry : BaseEntity
+public class Ministry : BaseEntity, ITenantOwned
 {
+    public Guid TenantId { get; set; }
+
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
@@ -11,8 +13,10 @@ public class Ministry : BaseEntity
 
 // A member's time in a ministry. Leaving sets LeftOn (history is kept);
 // rejoining creates a new row.
-public class MinistryMember : BaseEntity
+public class MinistryMember : BaseEntity, ITenantOwned
 {
+    public Guid TenantId { get; set; }
+
     public Guid MinistryId { get; set; }
     public Ministry Ministry { get; set; } = null!;
 

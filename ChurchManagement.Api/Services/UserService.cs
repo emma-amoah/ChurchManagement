@@ -1,4 +1,5 @@
 using ChurchManagement.Api.Services.Platform;
+using ChurchManagement.Api.Services.Tenancy;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Models;
@@ -22,15 +23,24 @@ public class UserService(
     AppDbContext db,
     UserManager<ApplicationUser> userManager,
     TimeProvider time,
+    ITenantContext tenant,
     IEntitlementService entitlements) : IUserService
 {
+    // Accounts are not filtered by AppDbContext (sign-in has to find them first), so every lookup by id checks the church here.
+    // The platform account has no church, so a church can never see or change it, and it can still read itself.
+    private void EnsureSameChurch(ApplicationUser user)
+    {
+        Guid? church = tenant.HasTenant ? tenant.TenantId : null;
+        if (user.TenantId != church) throw new NotFoundException("User not found.");
+    }
+
     public async Task<PagedResult<UserDto>> ListAsync(UserListQuery query, CancellationToken ct)
     {
         var users = db.Users.AsNoTracking();
 
-        // The platform account belongs to OVERSEER, not to any church, so it never appears in a church's list
-        users = users.Where(u => !db.UserRoles.Any(ur =>
-            ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == Roles.SuperAdmin)));
+        // Only this church's accounts. The platform account has no church, so it never appears here.
+        var church = tenant.HasTenant ? tenant.TenantId : Guid.Empty;
+        users = users.Where(u => u.TenantId == church);
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -73,7 +83,7 @@ public class UserService(
     {
         var user = await userManager.FindByIdAsync(id.ToString())
                    ?? throw new NotFoundException("User not found.");
-        if (await userManager.IsInRoleAsync(user, Roles.SuperAdmin)) throw new NotFoundException("User not found.");
+        EnsureSameChurch(user);
         return ToDto(user, await userManager.GetRolesAsync(user));
     }
 
@@ -91,7 +101,8 @@ public class UserService(
             Email = email,
             FullName = request.FullName.Trim(),
             IsActive = true,
-            CreatedAt = time.GetUtcNow().UtcDateTime
+            CreatedAt = time.GetUtcNow().UtcDateTime,
+            TenantId = tenant.Require()
         };
 
         // Two writes (user + role) must succeed or fail together.
@@ -110,7 +121,7 @@ public class UserService(
 
         var user = await userManager.FindByIdAsync(id.ToString())
                    ?? throw new NotFoundException("User not found.");
-        if (await userManager.IsInRoleAsync(user, Roles.SuperAdmin)) throw new NotFoundException("User not found.");
+        EnsureSameChurch(user);
 
         var current = await userManager.GetRolesAsync(user);
         if (current.Contains(Roles.Admin) && role != Roles.Admin && await CountActiveAdminsAsync(ct) <= 1)
@@ -132,7 +143,7 @@ public class UserService(
 
         var user = await userManager.FindByIdAsync(id.ToString())
                    ?? throw new NotFoundException("User not found.");
-        if (await userManager.IsInRoleAsync(user, Roles.SuperAdmin)) throw new NotFoundException("User not found.");
+        EnsureSameChurch(user);
         var roles = await userManager.GetRolesAsync(user);
 
         if (!isActive && roles.Contains(Roles.Admin) && user.IsActive && await CountActiveAdminsAsync(ct) <= 1)

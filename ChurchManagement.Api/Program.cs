@@ -39,6 +39,7 @@ app.UseSwaggerDocs();
 app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthorization();
 app.UseMiddleware<SubscriptionGuardMiddleware>();
 

@@ -2,6 +2,7 @@ using System.Data;
 using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Services.Tenancy;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,10 +17,13 @@ public interface IReportService
     Task<TrendsDto> TrendsAsync(int months, CancellationToken ct);
 }
 
-// Calls the stored procedures created by the AddStoredProcedures migration. Parameters are always real SqlParameters, never string-built SQL.
+// Calls the stored procedures (sql/procedures/*.sql, installed at start-up; see docs/MULTI-TENANT.md). Parameters are always real SqlParameters, never string-built SQL.
 // Each procedure returns exactly one result set; the row classes below match its columns by name.
-public class ReportService(AppDbContext db, TimeProvider time) : IReportService
+public class ReportService(AppDbContext db, TimeProvider time, ITenantContext tenant) : IReportService
 {
+    // Every report procedure is for one church. The id comes from the signed-in user's token, never from the request.
+    private SqlParameter TenantParam() => new("@TenantId", SqlDbType.UniqueIdentifier) { Value = tenant.Require() };
+
     private const int MaxRangeDays = 366;
     private const int MaxTrendMonths = 12;
 
@@ -28,7 +32,7 @@ public class ReportService(AppDbContext db, TimeProvider time) : IReportService
     public async Task<DashboardDto> DashboardAsync(CancellationToken ct)
     {
         var rows = await db.Database
-            .SqlQueryRaw<DashboardRow>("EXEC dbo.usp_GetDashboardStatistics @Today", DateParam("@Today", Today))
+            .SqlQueryRaw<DashboardRow>("EXEC dbo.usp_GetDashboardStatistics @TenantId, @Today", TenantParam(), DateParam("@Today", Today))
             .ToListAsync(ct);
         var r = rows.Single();
 
@@ -50,8 +54,8 @@ public class ReportService(AppDbContext db, TimeProvider time) : IReportService
     {
         var (from, to) = ResolveRange(range);
         var rows = await db.Database
-            .SqlQueryRaw<AttendanceRow>("EXEC dbo.usp_GetAttendanceSummary @From, @To",
-                DateParam("@From", from), DateParam("@To", to))
+            .SqlQueryRaw<AttendanceRow>("EXEC dbo.usp_GetAttendanceSummary @TenantId, @From, @To",
+                TenantParam(), DateParam("@From", from), DateParam("@To", to))
             .ToListAsync(ct);
 
         var total = rows.Sum(r => r.TotalAttendance);
@@ -78,8 +82,8 @@ public class ReportService(AppDbContext db, TimeProvider time) : IReportService
     {
         var (from, to) = ResolveRange(range);
         var rows = await db.Database
-            .SqlQueryRaw<GivingRow>("EXEC dbo.usp_GetGivingSummary @From, @To",
-                DateParam("@From", from), DateParam("@To", to))
+            .SqlQueryRaw<GivingRow>("EXEC dbo.usp_GetGivingSummary @TenantId, @From, @To",
+                TenantParam(), DateParam("@From", from), DateParam("@To", to))
             .ToListAsync(ct);
 
         return new GivingSummaryDto
@@ -104,8 +108,8 @@ public class ReportService(AppDbContext db, TimeProvider time) : IReportService
             throw new BadRequestException($"'months' must be between 1 and {MaxTrendMonths}.");
 
         var rows = await db.Database
-            .SqlQueryRaw<TrendRow>("EXEC dbo.usp_GetMonthlyTrends @Months, @Today",
-                new SqlParameter("@Months", SqlDbType.Int) { Value = months }, DateParam("@Today", Today))
+            .SqlQueryRaw<TrendRow>("EXEC dbo.usp_GetMonthlyTrends @TenantId, @Months, @Today",
+                TenantParam(), new SqlParameter("@Months", SqlDbType.Int) { Value = months }, DateParam("@Today", Today))
             .ToListAsync(ct);
 
         return new TrendsDto

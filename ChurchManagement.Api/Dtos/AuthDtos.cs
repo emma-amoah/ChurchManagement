@@ -21,6 +21,10 @@ public class LoginRequest
 
     [Required, StringLength(100)]
     public string Password { get; set; } = string.Empty;
+
+    // Optional church code. When given, the account must belong to that church.
+    [StringLength(30)]
+    public string? ChurchCode { get; set; }
 }
 
 public class RefreshRequest
