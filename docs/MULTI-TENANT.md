@@ -24,7 +24,7 @@
 3. Run the API (Development applies migrations and installs `sql/procedures/*.sql` on start). On start-up the API:
    - gives all existing rows and accounts to the default church (the church that existed before). It is safe to run again;
    - re-installs the report procedures with the new `@TenantId` parameter.
-4. In production, run the files in `sql/procedures/` once (they are `CREATE OR ALTER`), or set `Database__InstallProcedures=true` for one start. Until then the dashboard and reports fail with "too many arguments".
+4. The app installs the files in `sql/procedures/` at every start-up (they are `CREATE OR ALTER`). If you turned that off with `Database__InstallProcedures=false`, run them yourself once, or the dashboard and reports fail with "too many arguments".
 5. Check, signed in as the church admin: members, giving, the dashboard and reports look the same as before.
 6. In the back office, create a second church with its admin email. Sign in as that admin (set `VITE_MULTI_TENANT=true` on the web app to see the church code field) and confirm it starts empty and cannot see the first church's data.
 

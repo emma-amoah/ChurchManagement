@@ -17,20 +17,21 @@ Nothing secret is stored in the repository. Add these as **App settings** (use `
 | `Email__Provider` | `Brevo` (the default `File` only writes emails to a folder) |
 | `Email__FrontendBaseUrl` | the same site address; used in password-reset links |
 | `Brevo__ApiKey`, `Brevo__SenderEmail`, `Brevo__SenderName` | from Brevo (the sender must be verified there) |
-| `Sms__ApiKey`, `Sms__SenderId` | from BMS |
+| `Sms__Enabled`, `Sms__ApiKey`, `Sms__SenderId` | from mNotify (leave SMS off with `Sms__Enabled=false` until you have them) |
 | `Seed__SuperAdminEmail`, `Seed__SuperAdminPassword`, `Seed__SuperAdminFullName` | the first platform administrator. Create it, sign in, change the password |
 | `Storage__RootPath` | `/home/uploads`. On App Service Linux, `/home` is kept between deployments; the app folder is replaced |
 | `Database__ApplyMigrations` | `true` (see step 2) |
 
-Optional: `Database__InstallProcedures`, `ActivityLog__RetentionDays` (default 7), `RateLimiting__AuthPermitPerMinute` (default 10).
+Optional: `ActivityLog__RetentionDays` (default 7), `RateLimiting__AuthPermitPerMinute` (default 10).
 Also turn on **Always on** (General settings) so the SMS queue and the activity-log writer keep running.
 
 ## 2. Database
 - First deploy: with `Database__ApplyMigrations=true` the app applies pending migrations at start-up.
   Once you prefer to control it, set it to `false` and run `dotnet ef database update` yourself.
-- Reports use stored procedures. With `Database__InstallProcedures=true` the app installs `sql/procedures/*.sql` at start-up,
-  which needs a database login allowed to create procedures. Otherwise run those files once yourself.
-  If the install fails the app still starts, and the error says which reports are affected.
+- Reports use stored procedures. The app installs `sql/procedures/*.sql` at every start-up (they are `CREATE OR ALTER`, so repeating is safe),
+  which needs a database login allowed to create procedures (the Azure SQL admin login can). If the login may not,
+  set `Database__InstallProcedures=false` and run those files yourself once per release.
+  If the install fails the app still starts, and the log says which reports are affected.
 - Every model change needs a migration committed first (`dotnet ef migrations add <Name> --project ChurchManagement.Api`).
   Deploying code that expects a table the database does not have makes those endpoints fail.
 
