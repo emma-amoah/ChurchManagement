@@ -1,3 +1,4 @@
+using ChurchManagement.Api.Services.Activity;
 using ChurchManagement.Api.Services.Platform;
 using ChurchManagement.Api.Services.Tenancy;
 using System.Text.Json.Serialization;
@@ -13,6 +14,7 @@ using ChurchManagement.Api.Services.Sms;
 using ChurchManagement.Api.Services.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -46,7 +48,15 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddSingleton(TimeProvider.System);
 
-        services.AddDbContext<AppDbContext>(o => o.UseSqlServer(connectionString));
+        services.AddOptions<ActivityLogOptions>().Bind(config.GetSection(ActivityLogOptions.SectionName));
+        services.AddSingleton<ActivityLogChannel>();
+        services.AddSingleton<IActivityLog>(sp => sp.GetRequiredService<ActivityLogChannel>());
+        services.AddSingleton<ActivityAuditInterceptor>();
+        services.AddHostedService<ActivityLogWriter>();
+
+        services.AddDbContext<AppDbContext>((sp, o) => o
+            .UseSqlServer(connectionString)
+            .AddInterceptors(sp.GetRequiredService<ActivityAuditInterceptor>()));
         services.AddHostedService<DatabaseInitializer>();
         return services;
     }
@@ -134,6 +144,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<IPlatformService, PlatformService>();
+        services.AddScoped<IActivityLogService, ActivityLogService>();
         return services;
     }
 
@@ -164,6 +175,17 @@ public static class ServiceCollectionExtensions
                 o.GroupNameFormat = "'v'VVV";
                 o.SubstituteApiVersionInUrl = true;
             });
+
+        // Behind Azure App Service (or any reverse proxy) every request arrives from the proxy. Without this the API sees
+        // the proxy's address as the client (so the sign-in rate limit would be shared by ALL users) and sees plain http
+        // (so HTTPS redirection can loop). The app is only reachable through the platform's proxy, so any proxy is trusted.
+        services.Configure<ForwardedHeadersOptions>(o =>
+        {
+            o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            o.KnownIPNetworks.Clear();
+            o.KnownProxies.Clear();
+            o.ForwardLimit = 1;
+        });
 
         // CORS: only the origins listed in configuration. Never AllowAnyOrigin.
         var origins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];

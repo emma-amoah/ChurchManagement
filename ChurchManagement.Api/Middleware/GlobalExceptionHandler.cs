@@ -20,6 +20,9 @@ public class GlobalExceptionHandler(
         else
             logger.LogWarning("Request failed with {Status}: {Message}", status, exception.Message);
 
+        // Lets the activity log keep the exception together with the request line
+        context.Items[ActivityLoggingMiddleware.ExceptionKey] = exception;
+
         context.Response.StatusCode = status;
 
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext
