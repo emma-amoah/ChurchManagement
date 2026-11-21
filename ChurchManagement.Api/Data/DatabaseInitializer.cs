@@ -29,7 +29,9 @@ public class DatabaseInitializer(
             await db.Database.MigrateAsync(ct);
         }
 
-        if (configuration.GetValue("Database:InstallProcedures", environment.IsDevelopment()))
+        // On by default everywhere: the scripts are CREATE OR ALTER (safe to repeat) and keep the procedures in step with the code
+        // on every deploy. Set Database:InstallProcedures=false only if the database login may not create procedures.
+        if (configuration.GetValue("Database:InstallProcedures", true))
         {
             try
             {
