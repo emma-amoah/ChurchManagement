@@ -1583,6 +1583,14 @@ namespace ChurchManagement.Api.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.ApplicationUser", b =>
+                {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.AttendanceRecord", b =>
                 {
                     b.HasOne("ChurchManagement.Api.Models.Entities.Gathering", "Gathering")
@@ -1597,9 +1605,42 @@ namespace ChurchManagement.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Gathering");
 
                     b.Navigation("Member");
+                });
+
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.ChurchEvent", b =>
+                {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.ChurchProfile", b =>
+                {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.Gathering", b =>
+                {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.GivingBatch", b =>
@@ -1608,6 +1649,12 @@ namespace ChurchManagement.Api.Migrations
                         .WithMany()
                         .HasForeignKey("GatheringId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Gathering");
                 });
@@ -1631,11 +1678,35 @@ namespace ChurchManagement.Api.Migrations
                         .HasForeignKey("MemberId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Batch");
 
                     b.Navigation("GivingType");
 
                     b.Navigation("Member");
+                });
+
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.GivingType", b =>
+                {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.Household", b =>
+                {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.Member", b =>
@@ -1644,6 +1715,12 @@ namespace ChurchManagement.Api.Migrations
                         .WithMany("Members")
                         .HasForeignKey("HouseholdId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("ChurchManagement.Api.Models.Entities.ApplicationUser", null)
                         .WithMany()
@@ -1661,7 +1738,22 @@ namespace ChurchManagement.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Member");
+                });
+
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.Ministry", b =>
+                {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.MinistryMember", b =>
@@ -1675,6 +1767,12 @@ namespace ChurchManagement.Api.Migrations
                     b.HasOne("ChurchManagement.Api.Models.Entities.Ministry", "Ministry")
                         .WithMany("Members")
                         .HasForeignKey("MinistryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -1694,6 +1792,15 @@ namespace ChurchManagement.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.SmsBroadcast", b =>
+                {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.SmsRecipient", b =>
                 {
                     b.HasOne("ChurchManagement.Api.Models.Entities.SmsBroadcast", "Broadcast")
@@ -1706,6 +1813,12 @@ namespace ChurchManagement.Api.Migrations
                         .WithMany()
                         .HasForeignKey("MemberId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Broadcast");
 
