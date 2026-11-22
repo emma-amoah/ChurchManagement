@@ -27,7 +27,8 @@ public class UserService(
     ITenantContext tenant,
     IEntitlementService entitlements,
     IActivityLog activity,
-    IHttpContextAccessor http) : IUserService
+    IHttpContextAccessor http,
+    IAccountStatus accountStatus) : IUserService
 {
     // Accounts are not filtered by AppDbContext (sign-in has to find them first), so every lookup by id checks the church here.
     // The platform account has no church, so a church can never see or change it, and it can still read itself.
@@ -156,6 +157,7 @@ public class UserService(
 
         user.IsActive = isActive;
         Ensure(await userManager.UpdateAsync(user));
+        accountStatus.Forget(user.Id); // takes effect on the very next request, not after the cache expires
 
         if (!isActive)
         {

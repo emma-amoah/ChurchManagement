@@ -105,6 +105,18 @@ public static class ServiceCollectionExtensions
                     NameClaimType = "name",
                     RoleClaimType = "role"
                 };
+
+                // A valid signature is not enough: the account must still be active (see AccountStatus)
+                bearer.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = async context =>
+                    {
+                        var status = context.HttpContext.RequestServices.GetRequiredService<IAccountStatus>();
+                        var valid = Guid.TryParse(context.Principal?.FindFirst("sub")?.Value, out var userId)
+                                    && await status.IsActiveAsync(userId, context.HttpContext.RequestAborted);
+                        if (!valid) context.Fail("The account is not active.");
+                    }
+                };
             });
 
         services.AddAuthorization(Policies.Register);
@@ -116,6 +128,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IAccountStatus, AccountStatus>();
         services.AddScoped<FileEmailSender>();
         services.AddHttpClient<BrevoEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddScoped<IEmailSender>(sp =>

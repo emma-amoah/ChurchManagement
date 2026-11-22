@@ -14,7 +14,6 @@ namespace ChurchManagement.Api.Services;
 
 public interface IAuthService
 {
-    Task<UserDto> RegisterAsync(RegisterRequest request, CancellationToken ct);
     Task<AuthResponse> LoginAsync(LoginRequest request, string? ip, CancellationToken ct);
     Task<AuthResponse> RefreshAsync(string refreshToken, string? ip, CancellationToken ct);
     Task LogoutAsync(Guid userId, string refreshToken, CancellationToken ct);
@@ -42,44 +41,18 @@ public class AuthService(
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
-    public async Task<UserDto> RegisterAsync(RegisterRequest request, CancellationToken ct)
-    {
-        var address = request.Email.Trim();
-        if (await userManager.FindByEmailAsync(address) is not null)
-            throw new ConflictException("An account with this email already exists.");
-
-        // Self-registration joins the church the request is for (its code, or the default church)
-        if (!tenant.HasTenant)
-            throw new BadRequestException("Church not found. Check the church code.");
-
-        var user = new ApplicationUser
-        {
-            Id = Guid.CreateVersion7(),
-            UserName = address,
-            Email = address,
-            FullName = request.FullName.Trim(),
-            IsActive = true,
-            CreatedAt = Now,
-            TenantId = tenant.TenantId
-        };
-
-        // User + role are two writes: both or neither.
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        Ensure(await userManager.CreateAsync(user, request.Password));
-        Ensure(await userManager.AddToRoleAsync(user, Roles.Member));
-        await tx.CommitAsync(ct);
-
-        logger.LogInformation("User {UserId} registered", user.Id);
-        return UserService.ToDto(user, [Roles.Member]);
-    }
-
     public async Task<AuthResponse> LoginAsync(LoginRequest request, string? ip, CancellationToken ct)
     {
         var attempted = request.Email.Trim();
         var user = await userManager.FindByEmailAsync(attempted);
         if (user is null)
         {
-            Audit(ActivityLevel.Warning, "Sign-in failed: no account with this email", null, attempted, tenant.HasTenant ? tenant.TenantId : null);
+            // Do the same amount of work as for a real account, so the response time does not reveal which emails exist
+            userManager.PasswordHasher.HashPassword(new ApplicationUser(), request.Password);
+
+            // The typed text is deliberately NOT stored: people sometimes type their password into the email box,
+            // and a password such as "P@ssw0rd!" passes as an email address.
+            Audit(ActivityLevel.Warning, "Sign-in failed: no account with this email", null, "(unknown email)", tenant.HasTenant ? tenant.TenantId : null);
             throw new UnauthorizedException(InvalidCredentials);
         }
 
@@ -277,12 +250,6 @@ public class AuthService(
         return db.RefreshTokens
             .Where(t => t.UserId == userId && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
-    }
-
-    private static void Ensure(IdentityResult result)
-    {
-        if (!result.Succeeded)
-            throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
     }
 
     private void SendInBackground(string to, string subject, string body)
