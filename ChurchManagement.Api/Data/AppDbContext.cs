@@ -140,9 +140,12 @@ public class AppDbContext(
         {
             if (entry.State == EntityState.Added)
             {
-                // Start-up and background work may set the church on the row itself; otherwise it is the request's church
+                // Start-up and platform work (no church selected) may set the church on the row itself; otherwise it is the request's church
                 if (entry.Entity.TenantId == Guid.Empty)
                     entry.Entity.TenantId = tenant.Require();
+                // With a church selected, a row can only be written to that church, whatever the code tried to set
+                else if (tenant.HasTenant && entry.Entity.TenantId != tenant.TenantId)
+                    throw new InvalidOperationException("A row cannot be saved to a church other than the one in use.");
             }
             else if (entry.State == EntityState.Modified)
             {
