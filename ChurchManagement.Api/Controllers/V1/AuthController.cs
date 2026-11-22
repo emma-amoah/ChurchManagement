@@ -15,17 +15,8 @@ namespace ChurchManagement.Api.Controllers.V1;
 [Produces("application/json")]
 public class AuthController(IAuthService auth, IUserService users, ICurrentUser currentUser) : ControllerBase
 {
-    // Self-registration
-    [HttpPost("register")]
-    [AllowAnonymous]
-    [ProducesResponseType(typeof(UserDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
-    {
-        var user = await auth.RegisterAsync(request, ct);
-        return StatusCode(StatusCodes.Status201Created, user);
-    }
+    // There is no public sign-up: administrators create every user (POST /users), so a stranger can never
+    // get an account in a church just by knowing its code.
 
     [HttpPost("login")]
     [AllowAnonymous]

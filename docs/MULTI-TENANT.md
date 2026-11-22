@@ -31,7 +31,7 @@
 ## Limits of stage 1 (honest list)
 - **Email addresses are unique across all churches.** One account belongs to one church. The same person in two churches needs two emails.
 - **`TenantId` is a real foreign key to `Tenants`** (every tenant table, and `AspNetUsers.TenantId` when it is not null). The database refuses a row for a church that does not exist. Before the migration that adds the keys, run `sql/maintenance/check-tenant-ids.sql`: every count must be 0.
-- **Self-registration** (`POST /auth/register`) joins the church of the request (its code, or the default church).
+- **No self-registration.** The public `POST /auth/register` endpoint was removed; church administrators create every user. (`AuthService.RegisterAsync` is left unused in case an invite or approval flow is added later.)
 - **Uploads on disk:** member photos are kept per church in `{Storage:RootPath}/photos/{churchId}/`. Photos saved before this change stay in `photos/` and are still served (to the record that points at them); they move into a church folder only when replaced. Church logos live in the database.
 - **Not compiled by the author** (no .NET SDK available). CI builds it. There are no automated tests for tenant isolation yet, which is the most valuable next addition.
 
