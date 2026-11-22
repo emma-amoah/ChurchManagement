@@ -18,6 +18,11 @@ updates:
       api-versioning:
         patterns:
           - "Asp.Versioning.*"
+    # Only minor and patch updates arrive here. A new major version (Swashbuckle 11, a new test SDK, .NET 11...)
+    # can break the build or the code: upgrade those by hand, when you choose. Security fixes still come through.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
