@@ -6,7 +6,27 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    groups:
+      # These packages are released together and must move together: bumping only one (for example
+      # EntityFrameworkCore.Design) while the others stay behind breaks the build with a version mismatch.
+      dotnet-platform:
+        patterns:
+          - "Microsoft.EntityFrameworkCore*"
+          - "Microsoft.AspNetCore.*"
+          - "Microsoft.Extensions.*"
+          - "System.*"
+      api-versioning:
+        patterns:
+          - "Asp.Versioning.*"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    # A new major version of an action can change how the deploy works: update those by hand, after reading the release notes
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
