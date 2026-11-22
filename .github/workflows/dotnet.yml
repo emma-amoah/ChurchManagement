@@ -28,7 +28,7 @@ jobs:
       TEST_SQL_CONNECTION: "Server=localhost,1433;User Id=sa;Password=Ci-only_Passw0rd!;TrustServerCertificate=True;Encrypt=False"
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
