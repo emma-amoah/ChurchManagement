@@ -34,3 +34,18 @@
 - **Self-registration** (`POST /auth/register`) joins the church of the request (its code, or the default church).
 - **Uploads on disk:** member photos are kept per church in `{Storage:RootPath}/photos/{churchId}/`. Photos saved before this change stay in `photos/` and are still served (to the record that points at them); they move into a church folder only when replaced. Church logos live in the database.
 - **Not compiled by the author** (no .NET SDK available). CI builds it. There are no automated tests for tenant isolation yet, which is the most valuable next addition.
+
+## Automated tests
+
+`ChurchManagement.Tests` checks the isolation promise against a real SQL Server (query filters, foreign keys and unique indexes behave differently in fake in-memory databases). Each run creates its own database, applies every migration to it (so a broken migration fails the tests), and drops it afterwards.
+
+What is covered: a church sees only its own rows; no church selected means nothing is visible and nothing can be written; another church's record cannot be fetched by id; new rows (including status history) are stamped; a row cannot be saved to a church other than the one in use; the database rejects an unknown church; the church of an existing row cannot be changed; deleted rows are hidden but kept; the same name may exist in two churches but not twice in one.
+
+Run them locally by pointing `TEST_SQL_CONNECTION` at a SQL Server where databases can be created, then `dotnet test`:
+
+```powershell
+$env:TEST_SQL_CONNECTION = "Server=localhost,1433;User Id=sa;Password=<your local sa password>;TrustServerCertificate=True"
+dotnet test
+```
+
+Without that variable the database tests are reported as skipped. GitHub Actions starts a throwaway SQL Server container for them on every pull request.
