@@ -37,5 +37,10 @@ jobs:
       run: dotnet restore
     - name: Build
       run: dotnet build --no-restore
+    - name: Check for vulnerable packages
+      continue-on-error: true   # a warning, not a blocker: read it and update the package
+      run: |
+        dotnet list package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+        if grep -q "has the following vulnerable packages" vulnerable.txt; then echo "::warning::Vulnerable NuGet packages found, see the log above"; fi
     - name: Test
       run: dotnet test --no-build --verbosity normal

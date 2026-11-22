@@ -1,7 +1,7 @@
 # Application configuration
-/ChurchManagement.API/appsettings.json
-/ChurchManagement.API/appsettings.Development.json
-/ChurchManagement.API/output
+/ChurchManagement.Api/appsettings.json
+/ChurchManagement.Api/appsettings.Development.json
+/ChurchManagement.Api/output
 /ChurchManagement.Api/.env
 
 # Build artifacts

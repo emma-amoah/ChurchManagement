@@ -31,5 +31,5 @@ public class SubscriptionGuardMiddleware(RequestDelegate next)
 
     // Signing out, changing a password and refreshing a session must keep working
     private static bool IsExempt(PathString path) =>
-        path.StartsWithSegments("/api/v1/auth") || path.Value?.Contains("/auth/", StringComparison.OrdinalIgnoreCase) == true;
+        path.StartsWithSegments("/api/v1/auth");
 }
