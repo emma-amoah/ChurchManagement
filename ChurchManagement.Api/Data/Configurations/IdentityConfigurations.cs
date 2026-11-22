@@ -10,6 +10,8 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
     {
         b.Property(u => u.FullName).IsRequired().HasMaxLength(150);
         b.HasIndex(u => u.TenantId);
+        // null for platform accounts (the SuperAdmin); otherwise a real church
+        b.HasOne<Tenant>().WithMany().HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

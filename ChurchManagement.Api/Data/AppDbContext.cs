@@ -73,7 +73,11 @@ public class AppDbContext(
                 var currentTenant = Expression.Property(Expression.Constant(this), nameof(CurrentTenantId));
                 var sameChurch = Expression.Equal(rowTenant, currentTenant);
                 body = body is null ? sameChurch : Expression.AndAlso(body, sameChurch);
+                // Every row must belong to a real church: the database itself refuses a TenantId that is not in Tenants.
+                // Restrict: a church can never be removed out from under its data (churches are soft deleted anyway).
                 builder.Entity(clr).HasIndex(nameof(ITenantOwned.TenantId));
+                builder.Entity(clr).HasOne(typeof(Tenant)).WithMany()
+                    .HasForeignKey(nameof(ITenantOwned.TenantId)).OnDelete(DeleteBehavior.Restrict);
             }
 
             builder.Entity(clr).HasQueryFilter(Expression.Lambda(body!, parameter));
