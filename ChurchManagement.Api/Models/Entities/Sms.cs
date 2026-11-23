@@ -15,6 +15,9 @@ public class SmsBroadcast : BaseEntity, ITenantOwned
 
     public SmsBroadcastStatus Status { get; set; } = SmsBroadcastStatus.Queued;
 
+    // The sender ID the texts of this broadcast go out under (the church's own, or the platform's default)
+    public string SenderId { get; set; } = string.Empty;
+
     public ICollection<SmsRecipient> Recipients { get; set; } = [];
 }
 
@@ -35,6 +38,9 @@ public class SmsRecipient : BaseEntity, ITenantOwned
 
     // The message after placeholders were filled in
     public string Content { get; set; } = string.Empty;
+
+    // How many text messages this one counts as (a long message is split into several). Used for the monthly limit.
+    public int Segments { get; set; } = 1;
 
     public SmsRecipientStatus Status { get; set; } = SmsRecipientStatus.Pending;
     public string? ProviderMessageId { get; set; }

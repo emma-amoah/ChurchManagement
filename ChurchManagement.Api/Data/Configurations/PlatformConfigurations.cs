@@ -31,9 +31,12 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.Property(t => t.ContactPhone).HasMaxLength(30);
         b.Property(t => t.Notes).HasMaxLength(1000);
         b.Property(t => t.SuspendedReason).HasMaxLength(300);
+        b.Property(t => t.SmsSenderId).HasMaxLength(11);
         b.Property(t => t.BillingCycle).HasConversion<string>().HasMaxLength(10);
         b.Property(t => t.Status).HasConversion<string>().HasMaxLength(15);
         b.HasIndex(t => t.Code).IsUnique().HasFilter("[IsDeleted] = 0");
+        // Two churches can never send under the same name (SQL Server compares text without regard to case)
+        b.HasIndex(t => t.SmsSenderId).IsUnique().HasFilter("[SmsSenderId] IS NOT NULL AND [IsDeleted] = 0");
         b.HasOne(t => t.Plan).WithMany().HasForeignKey(t => t.PlanId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(t => t.Payments).WithOne(p => p.Tenant).HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
     }

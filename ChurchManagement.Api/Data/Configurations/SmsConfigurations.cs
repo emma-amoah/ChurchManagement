@@ -12,6 +12,7 @@ public class SmsBroadcastConfiguration : IEntityTypeConfiguration<SmsBroadcast>
         b.Property(x => x.Message).IsRequired().HasMaxLength(1000);
         b.Property(x => x.AudienceLabel).IsRequired().HasMaxLength(200);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.SenderId).IsRequired().HasMaxLength(11);
         b.Property(x => x.RowVersion).IsRowVersion();
 
         b.HasIndex(x => x.CreatedAt);
@@ -29,6 +30,7 @@ public class SmsRecipientConfiguration : IEntityTypeConfiguration<SmsRecipient>
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.ProviderMessageId).HasMaxLength(100);
         b.Property(x => x.Error).HasMaxLength(500);
+        b.Property(x => x.Segments).HasDefaultValue(1); // rows from before this column count as one text each
         b.Property(x => x.RowVersion).IsRowVersion();
 
         b.HasOne(x => x.Broadcast).WithMany(x => x.Recipients).HasForeignKey(x => x.BroadcastId).OnDelete(DeleteBehavior.Restrict);

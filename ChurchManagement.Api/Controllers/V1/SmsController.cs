@@ -18,7 +18,7 @@ public class SmsController(ISmsService sms) : ControllerBase
     // Is texting set up? The front end shows a warning when it is not
     [HttpGet("status")]
     [ProducesResponseType(typeof(SmsStatusDto), StatusCodes.Status200OK)]
-    public ActionResult<SmsStatusDto> Status() => Ok(sms.GetStatus());
+    public async Task<ActionResult<SmsStatusDto>> Status(CancellationToken ct) => Ok(await sms.GetStatusAsync(ct));
 
     // How many people a message would reach (and who is left out and why). Sends nothing.
     [HttpPost("preview")]

@@ -25,8 +25,8 @@ public static class PlatformSeeder
         if (await db.Plans.AnyAsync(ct)) return;
 
         db.Plans.AddRange(
-            new Plan { Code = "basic", Name = "Basic", Description = "Everything a church needs to run day to day.", MaxMembers = 300, MaxUsers = 5, AllowMessaging = true, AllowCustomBranding = false, SortOrder = 1 },
-            new Plan { Code = "premium", Name = "Premium", Description = "No limits, plus your own church name and logo.", MaxMembers = null, MaxUsers = null, AllowMessaging = true, AllowCustomBranding = true, SortOrder = 2 });
+            new Plan { Code = "basic", Name = "Basic", Description = "Everything a church needs to run day to day.", MaxMembers = 300, MaxUsers = 5, AllowMessaging = true, AllowCustomBranding = false, AllowCustomSenderId = false, MonthlySmsLimit = 100, SortOrder = 1 },
+            new Plan { Code = "premium", Name = "Premium", Description = "No limits, plus your own church name and logo.", MaxMembers = null, MaxUsers = null, AllowMessaging = true, AllowCustomBranding = true, AllowCustomSenderId = true, MonthlySmsLimit = 1000, SortOrder = 2 });
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Seeded the Basic and Premium plans");
     }

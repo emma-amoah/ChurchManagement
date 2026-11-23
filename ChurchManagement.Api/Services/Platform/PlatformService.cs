@@ -7,6 +7,7 @@ using ChurchManagement.Api.Models.Entities;
 using ChurchManagement.Api.Services.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace ChurchManagement.Api.Services.Platform;
 
@@ -23,6 +24,7 @@ public interface IPlatformService
     Task<TenantDto> CreateTenantAsync(CreateTenantRequest request, CancellationToken ct);
     Task<TenantDto> UpdateTenantAsync(Guid id, UpdateTenantRequest request, CancellationToken ct);
     Task<TenantDto> ChangePlanAsync(Guid id, ChangePlanRequest request, CancellationToken ct);
+    Task<TenantDto> SetSmsSenderAsync(Guid id, SetSmsSenderRequest request, CancellationToken ct);
     Task<TenantDto> RecordPaymentAsync(Guid id, RecordPaymentRequest request, CancellationToken ct);
     Task<TenantDto> SuspendAsync(Guid id, string reason, CancellationToken ct);
     Task<TenantDto> ReactivateAsync(Guid id, CancellationToken ct);
@@ -35,6 +37,7 @@ public class PlatformService(
     ITenantProvisioner provisioner,
     UserManager<ApplicationUser> userManager,
     IAuthService auth,
+    IOptions<SmsOptions> smsOptions,
     TimeProvider time) : IPlatformService
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
@@ -117,6 +120,8 @@ public class PlatformService(
         p.MaxUsers = r.MaxUsers;
         p.AllowMessaging = r.AllowMessaging;
         p.AllowCustomBranding = r.AllowCustomBranding;
+        p.AllowCustomSenderId = r.AllowCustomSenderId;
+        p.MonthlySmsLimit = r.MonthlySmsLimit;
         p.IsActive = r.IsActive;
         p.SortOrder = r.SortOrder;
     }
@@ -238,6 +243,35 @@ public class PlatformService(
         return await LoadDtoAsync(id, ct);
     }
 
+    public async Task<TenantDto> SetSmsSenderAsync(Guid id, SetSmsSenderRequest r, CancellationToken ct)
+    {
+        var t = await db.Tenants.Include(x => x.Plan).FirstOrDefaultAsync(x => x.Id == id, ct)
+                ?? throw new NotFoundException("Church not found.");
+
+        var sender = Clean(r.SenderId);
+        if (sender is null)
+        {
+            t.SmsSenderId = null;
+            t.SmsSenderApproved = false;
+        }
+        else
+        {
+            // A church's own sender ID is part of the plan: change the plan first if it is not included
+            if (!t.Plan.AllowCustomSenderId)
+                throw new BadRequestException($"The {t.Plan.Name} plan does not include a custom sender ID. Change the church to a plan that does, or switch it on for this plan.");
+            if (string.Equals(sender, smsOptions.Value.SenderId?.Trim(), StringComparison.OrdinalIgnoreCase))
+                throw new ConflictException("That is the platform's default sender ID. Churches without their own ID already use it.");
+            if (await db.Tenants.AnyAsync(x => x.Id != id && x.SmsSenderId == sender, ct))
+                throw new ConflictException("Another church already uses this sender ID.");
+
+            t.SmsSenderId = sender;
+            t.SmsSenderApproved = r.Approved;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return await LoadDtoAsync(id, ct);
+    }
+
     public async Task<TenantDto> RecordPaymentAsync(Guid id, RecordPaymentRequest r, CancellationToken ct)
     {
         var t = await db.Tenants.Include(x => x.Plan).FirstOrDefaultAsync(x => x.Id == id, ct)
@@ -331,12 +365,24 @@ public class PlatformService(
             CurrentPeriodEnd = item.CurrentPeriodEnd, TrialEndsAt = item.TrialEndsAt, ContactName = item.ContactName,
             ContactEmail = item.ContactEmail, IsDefault = item.IsDefault, CreatedAt = item.CreatedAt,
             PlanId = t.PlanId, ContactPhone = t.ContactPhone, Notes = t.Notes, SuspendedReason = t.SuspendedReason,
+            SmsSenderId = t.SmsSenderId, SmsSenderApproved = t.SmsSenderApproved,
+            PlanAllowsCustomSenderId = t.Plan.AllowCustomSenderId, PlanMonthlySmsLimit = t.Plan.MonthlySmsLimit,
+            SmsUsedThisMonth = await SmsUsedThisMonthAsync(id, ct),
             Payments = t.Payments.OrderByDescending(p => p.PaidAt).Select(p => new PaymentDto
             {
                 Id = p.Id, Amount = p.Amount, Currency = p.Currency, Method = p.Method.ToString(), Reference = p.Reference,
                 PaidAt = p.PaidAt, BillingCycle = p.BillingCycle.ToString(), PeriodStart = p.PeriodStart, PeriodEnd = p.PeriodEnd, Note = p.Note
             }).ToList()
         };
+    }
+
+    // The platform administrator has no church selected, so this reads one church's texts by hand (filters off, deleted rows left out)
+    private async Task<int> SmsUsedThisMonthAsync(Guid churchId, CancellationToken ct)
+    {
+        var monthStart = new DateTime(Now.Year, Now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        return await db.SmsRecipients.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => r.TenantId == churchId && !r.IsDeleted && r.CreatedAt >= monthStart && r.Status != SmsRecipientStatus.Failed)
+            .SumAsync(r => (int?)r.Segments, ct) ?? 0;
     }
 
     private static TenantListItemDto ToListItem(Tenant t, string effective) => new()
@@ -352,6 +398,7 @@ public class PlatformService(
         Id = p.Id, Code = p.Code, Name = p.Name, Description = p.Description, MonthlyPrice = p.MonthlyPrice,
         YearlyPrice = p.YearlyPrice, Currency = p.Currency, MaxMembers = p.MaxMembers, MaxUsers = p.MaxUsers,
         AllowMessaging = p.AllowMessaging, AllowCustomBranding = p.AllowCustomBranding, IsActive = p.IsActive,
+        AllowCustomSenderId = p.AllowCustomSenderId, MonthlySmsLimit = p.MonthlySmsLimit,
         SortOrder = p.SortOrder, ChurchCount = churches
     };
 
