@@ -64,6 +64,21 @@ public class GivingSummaryDto
     public string Currency { get; set; } = "GHS";
 }
 
+public class GivingTimelinePointDto
+{
+    // First day of the day or week
+    public DateOnly Date { get; set; }
+    public decimal Total { get; set; }
+}
+
+public class GivingTimelineDto
+{
+    // "day" for ranges up to 31 days, otherwise "week" (weeks start on Monday)
+    public string Bucket { get; set; } = "day";
+    public string Currency { get; set; } = "GHS";
+    public IReadOnlyList<GivingTimelinePointDto> Points { get; set; } = [];
+}
+
 public class MonthlyTrendPointDto
 {
     // First day of the month

@@ -35,6 +35,14 @@ public class ReportsController(IReportService reports) : ControllerBase
     public async Task<ActionResult<GivingSummaryDto>> GivingSummary([FromQuery] DateRangeQuery range, CancellationToken ct) =>
         Ok(await reports.GivingSummaryAsync(range, ct));
 
+    // Giving per day (short ranges) or per week (long ranges) for the chart on the Reports page. Totals only.
+    [HttpGet("giving-timeline")]
+    [Authorize(Policy = Policies.DirectoryReaders)]
+    [ProducesResponseType(typeof(GivingTimelineDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<GivingTimelineDto>> GivingTimeline([FromQuery] DateRangeQuery range, CancellationToken ct) =>
+        Ok(await reports.GivingTimelineAsync(range, ct));
+
     // Month-end counts and giving totals for the dashboard's trend lines, in one call. Totals only.
     [HttpGet("trends")]
     [Authorize(Policy = Policies.DirectoryReaders)]
