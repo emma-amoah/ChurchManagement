@@ -58,8 +58,10 @@ public class AuthService(
 
         if (await userManager.IsLockedOutAsync(user))
         {
+            // Same message as a wrong password. A different one would confirm that the email has an account:
+            // anyone could fail five times on an email and see whether the answer changes.
             Audit(ActivityLevel.Warning, "Sign-in refused: account is locked", user);
-            throw new UnauthorizedException("This account is temporarily locked. Try again later.");
+            throw new UnauthorizedException(InvalidCredentials);
         }
 
         if (!await userManager.CheckPasswordAsync(user, request.Password))
