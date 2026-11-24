@@ -2,6 +2,18 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ChurchManagement.Api.Helpers;
 
+// Quick-unlock PIN settings (config section "Pin")
+public class PinOptions
+{
+    public const string SectionName = "Pin";
+
+    // Away longer than this (plus one access-token lifetime) and the next return needs the PIN
+    [Range(5, 720)] public int IdleMinutes { get; set; } = 30;
+
+    // Wrong PINs allowed on one session before it is signed out and the password is needed
+    [Range(3, 10)] public int MaxAttempts { get; set; } = 5;
+}
+
 public class JwtOptions
 {
     public const string SectionName = "Jwt";

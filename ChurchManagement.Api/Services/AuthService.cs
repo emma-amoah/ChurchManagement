@@ -20,6 +20,10 @@ public interface IAuthService
     Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct);
     Task ForgotPasswordAsync(string email, CancellationToken ct);
     Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken ct);
+    Task LockAsync(string refreshToken, CancellationToken ct);
+    Task<AuthResponse> UnlockAsync(string refreshToken, string pin, string? ip, CancellationToken ct);
+    Task SetPinAsync(Guid userId, SetPinRequest request, CancellationToken ct);
+    Task RemovePinAsync(Guid userId, CancellationToken ct);
 }
 
 public class AuthService(
@@ -28,6 +32,7 @@ public class AuthService(
     ITokenService tokens,
     IServiceScopeFactory scopeFactory,
     IOptions<JwtOptions> jwtOptions,
+    IOptions<PinOptions> pinOptions,
     IOptions<EmailOptions> emailOptions,
     TimeProvider time,
     ITenantContext tenant,
@@ -121,6 +126,12 @@ public class AuthService(
         if (user is null || !user.IsActive)
             throw new UnauthorizedException(InvalidRefresh);
 
+        // Away for a while (or the device locked itself): the session stays alive but needs the PIN.
+        // The token is left untouched so the same session continues after /auth/unlock.
+        if (PinRules.IsPinRequired(user.PinHash is not null, stored.RequiresPin, stored.CreatedAt, Now,
+                pinOptions.Value.IdleMinutes, jwtOptions.Value.AccessTokenMinutes))
+            throw new PinRequiredException();
+
         // Rotation: the old token is revoked and replaced in the same SaveChanges as the new one is added.
         return await IssueTokensAsync(user, ip, replacing: stored, ct);
     }
@@ -193,6 +204,93 @@ public class AuthService(
             "If this was not you, contact your church administrator straight away.");
         logger.LogInformation("User {UserId} reset their password", user.Id);
         Audit(ActivityLevel.Info, "Reset their password with an emailed link", user);
+    }
+
+    // The browser calls this after its own idle timer fires, so a refresh on the next visit asks for the PIN
+    public async Task LockAsync(string refreshToken, CancellationToken ct)
+    {
+        var hash = tokens.Hash(refreshToken);
+        var stored = await db.RefreshTokens.SingleOrDefaultAsync(t => t.TokenHash == hash, ct);
+        if (stored is null || !stored.IsActive(Now) || stored.RequiresPin) return; // nothing to lock; stay silent
+
+        var user = await userManager.FindByIdAsync(stored.UserId.ToString());
+        if (user?.PinHash is null) return; // no PIN, so locking would strand the person; the browser signs out instead
+
+        stored.RequiresPin = true;
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<AuthResponse> UnlockAsync(string refreshToken, string pin, string? ip, CancellationToken ct)
+    {
+        var hash = tokens.Hash(refreshToken);
+        var stored = await db.RefreshTokens.SingleOrDefaultAsync(t => t.TokenHash == hash, ct)
+                     ?? throw new UnauthorizedException(InvalidRefresh);
+
+        if (!stored.IsActive(Now))
+            throw new UnauthorizedException(InvalidRefresh);
+
+        var user = await userManager.FindByIdAsync(stored.UserId.ToString());
+        if (user is null || !user.IsActive || user.PinHash is null)
+            throw new UnauthorizedException(InvalidRefresh);
+
+        var check = userManager.PasswordHasher.VerifyHashedPassword(user, user.PinHash, pin);
+        if (check == PasswordVerificationResult.Failed)
+        {
+            stored.PinAttempts++;
+            var tooMany = stored.PinAttempts >= pinOptions.Value.MaxAttempts;
+            if (tooMany) stored.RevokedAt = Now; // the person must now sign in with their password
+            await db.SaveChangesAsync(ct);
+
+            Audit(ActivityLevel.Warning, tooMany ? "Wrong PIN too many times: session ended" : "Wrong PIN entered", user);
+            throw new UnauthorizedException(tooMany
+                ? "Too many wrong PINs. Please sign in with your password."
+                : "That PIN is not correct.");
+        }
+
+        var response = await IssueTokensAsync(user, ip, replacing: stored, ct);
+        Audit(ActivityLevel.Info, "Unlocked with PIN", user);
+        return response;
+    }
+
+    public async Task SetPinAsync(Guid userId, SetPinRequest request, CancellationToken ct)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString())
+                   ?? throw new NotFoundException("User not found.");
+
+        // Changing an existing PIN needs the password, so a borrowed unlocked screen cannot take the account over.
+        // The first PIN does not: the person is signed in and must be allowed to set it straight away.
+        if (user.PinHash is not null)
+        {
+            if (string.IsNullOrEmpty(request.Password) || !await userManager.CheckPasswordAsync(user, request.Password))
+                throw new BadRequestException("Your password is not correct.");
+        }
+
+        if (PinRules.Validate(request.Pin) is { } problem)
+            throw new BadRequestException(problem);
+
+        user.PinHash = userManager.PasswordHasher.HashPassword(user, request.Pin);
+        Ensure(await userManager.UpdateAsync(user));
+        Audit(ActivityLevel.Info, "Set a new PIN", user);
+    }
+
+    public async Task RemovePinAsync(Guid userId, CancellationToken ct)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString())
+                   ?? throw new NotFoundException("User not found.");
+
+        var roles = await userManager.GetRolesAsync(user);
+        if (PinRules.MustSetPin(roles))
+            throw new ForbiddenException("Your role must have a PIN, so it cannot be removed.");
+
+        user.PinHash = null;
+        Ensure(await userManager.UpdateAsync(user));
+        Audit(ActivityLevel.Info, "Removed their PIN", user);
+    }
+
+    private static void Ensure(IdentityResult result)
+    {
+        if (!result.Succeeded)
+            throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
     }
 
     // One line in the church's activity log. Failed attempts matter most when a church says "we can't sign in".

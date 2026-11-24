@@ -43,6 +43,43 @@ public class AuthController(IAuthService auth, IUserService users, ICurrentUser 
         return NoContent();
     }
 
+    // Called by the browser when its idle timer fires. Anonymous because the access token has been dropped by then.
+    [HttpPost("lock")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Lock(LockRequest request, CancellationToken ct)
+    {
+        await auth.LockAsync(request.RefreshToken, ct);
+        return NoContent();
+    }
+
+    [HttpPost("unlock")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<AuthResponse>> Unlock(UnlockRequest request, CancellationToken ct) =>
+        Ok(await auth.UnlockAsync(request.RefreshToken, request.Pin, currentUser.IpAddress, ct));
+
+    [HttpPut("pin")]
+    [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<UserDto>> SetPin(SetPinRequest request, CancellationToken ct)
+    {
+        var id = RequireUserId();
+        await auth.SetPinAsync(id, request, ct);
+        return Ok(await users.GetAsync(id, ct));
+    }
+
+    [HttpDelete("pin")]
+    [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<UserDto>> RemovePin(CancellationToken ct)
+    {
+        var id = RequireUserId();
+        await auth.RemovePinAsync(id, ct);
+        return Ok(await users.GetAsync(id, ct));
+    }
+
     [HttpPost("change-password")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

@@ -25,17 +25,21 @@ public class GlobalExceptionHandler(
 
         context.Response.StatusCode = status;
 
+        var problem = new ProblemDetails
+        {
+            Status = status,
+            Title = title,
+            Detail = detail,
+            Instance = context.Request.Path
+        };
+        if (exception is AppException { Code: { } code })
+            problem.Extensions["code"] = code;
+
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = context,
             Exception = exception,
-            ProblemDetails = new ProblemDetails
-            {
-                Status = status,
-                Title = title,
-                Detail = detail,
-                Instance = context.Request.Path
-            }
+            ProblemDetails = problem
         });
     }
 

@@ -154,6 +154,10 @@ namespace ChurchManagement.Api.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<string>("PinHash")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
@@ -1106,10 +1110,16 @@ namespace ChurchManagement.Api.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("PinAttempts")
+                        .HasColumnType("int");
+
                     b.Property<string>("ReplacedByTokenHash")
                         .HasMaxLength(64)
                         .IsUnicode(false)
                         .HasColumnType("varchar(64)");
+
+                    b.Property<bool>("RequiresPin")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("datetime2");

@@ -30,6 +30,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddOptions<JwtOptions>().Bind(config.GetSection(JwtOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<EmailOptions>().Bind(config.GetSection(EmailOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<PinOptions>().Bind(config.GetSection(PinOptions.SectionName)).ValidateDataAnnotations();
         services.AddOptions<SeedOptions>().Bind(config.GetSection(SeedOptions.SectionName));
         services.AddOptions<BrevoOptions>().Bind(config.GetSection(BrevoOptions.SectionName));
         services.AddOptions<SmsOptions>().Bind(config.GetSection(SmsOptions.SectionName));
