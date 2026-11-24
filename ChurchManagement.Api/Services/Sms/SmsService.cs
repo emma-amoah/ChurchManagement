@@ -13,7 +13,7 @@ namespace ChurchManagement.Api.Services.Sms;
 
 public interface ISmsService
 {
-    SmsStatusDto GetStatus();
+    Task<SmsStatusDto> GetStatusAsync(CancellationToken ct);
     Task<SmsPreviewDto> PreviewAsync(SmsPreviewRequest request, CancellationToken ct);
     Task<SmsBroadcastDto> CreateAsync(CreateSmsBroadcastRequest request, CancellationToken ct);
     Task<PagedResult<SmsBroadcastDto>> ListAsync(PagedQuery query, CancellationToken ct);
@@ -28,6 +28,7 @@ public class SmsService(
     TimeProvider time,
     IUserNameLookup names,
     IEntitlementService entitlements,
+    ISmsAllowanceService allowance,
     ITenantContext tenant) : ISmsService
 {
     private static readonly Regex Placeholder = new(@"\{(\w+)\}", RegexOptions.Compiled);
@@ -36,12 +37,20 @@ public class SmsService(
     private sealed record Target(Guid MemberId, string FirstName, string FullName, string Phone);
     private sealed record Audience(string Label, List<Target> Targets, int NoPhone, int InvalidPhone, int Duplicates);
 
-    public SmsStatusDto GetStatus() => new()
+    public async Task<SmsStatusDto> GetStatusAsync(CancellationToken ct)
     {
-        Configured = options.Value.IsConfigured,
-        SenderId = string.IsNullOrWhiteSpace(options.Value.SenderId) ? null : options.Value.SenderId.Trim(),
-        MaxRecipientsPerBroadcast = options.Value.MaxRecipientsPerBroadcast
-    };
+        var a = await allowance.GetAsync(ct);
+        return new SmsStatusDto
+        {
+            Configured = options.Value.IsConfigured,
+            SenderId = string.IsNullOrWhiteSpace(a.SenderId) ? null : a.SenderId,
+            UsingDefaultSender = a.UsingDefaultSender,
+            MaxRecipientsPerBroadcast = options.Value.MaxRecipientsPerBroadcast,
+            UsedThisMonth = a.UsedThisMonth,
+            MonthlyLimit = a.MonthlyLimit,
+            RemainingThisMonth = a.Remaining
+        };
+    }
 
     public async Task<SmsPreviewDto> PreviewAsync(SmsPreviewRequest r, CancellationToken ct)
     {
@@ -92,17 +101,31 @@ public class SmsService(
         if (await db.SmsBroadcasts.AnyAsync(b => b.Message == message && b.AudienceLabel == audience.Label && b.CreatedAt >= since, ct))
             throw new ConflictException("The same message was just sent to this audience. Wait a couple of minutes before sending it again.");
 
-        var broadcast = new SmsBroadcast { Message = message, AudienceLabel = audience.Label, Status = SmsBroadcastStatus.Queued };
+        // Fix the sender ID now and check the plan's monthly limit before anything is queued
+        var allowed = await allowance.GetAsync(ct);
+        var broadcast = new SmsBroadcast { Message = message, AudienceLabel = audience.Label, Status = SmsBroadcastStatus.Queued, SenderId = allowed.SenderId };
         foreach (var t in audience.Targets)
         {
+            var content = Render(message, t);
             broadcast.Recipients.Add(new SmsRecipient
             {
                 MemberId = t.MemberId,
                 RecipientName = t.FullName,
                 Phone = t.Phone,
-                Content = Render(message, t),
+                Content = content,
+                Segments = Math.Max(1, CountSegments(content)),
                 Status = SmsRecipientStatus.Pending
             });
+        }
+
+        var needed = broadcast.Recipients.Sum(x => x.Segments);
+        if (allowed.MonthlyLimit is { } limit && allowed.UsedThisMonth + needed > limit)
+        {
+            var left = allowed.Remaining ?? 0;
+            throw new BadRequestException(
+                $"Your plan includes {limit} text messages a month (a long message counts as more than one). " +
+                $"You have used {allowed.UsedThisMonth} and this broadcast needs {needed}. " +
+                (left > 0 ? $"You can send {left} more this month: choose a smaller audience or a shorter message." : "The limit resets at the start of next month; ask your administrator about a bigger plan."));
         }
 
         db.SmsBroadcasts.Add(broadcast);

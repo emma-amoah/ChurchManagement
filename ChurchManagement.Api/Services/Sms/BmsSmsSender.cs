@@ -13,7 +13,7 @@ namespace ChurchManagement.Api.Services.Sms;
 // ({FirstName}) and a one-recipient campaign gives a clean sent/failed result per person.
 public class BmsSmsSender(HttpClient http, IOptions<SmsOptions> options, ILogger<BmsSmsSender> logger) : ISmsSender
 {
-    public async Task<SmsSendResult> SendAsync(string to, string content, CancellationToken ct)
+    public async Task<SmsSendResult> SendAsync(string to, string content, string senderId, CancellationToken ct)
     {
         var o = options.Value;
         if (!o.IsConfigured)
@@ -29,7 +29,7 @@ public class BmsSmsSender(HttpClient http, IOptions<SmsOptions> options, ILogger
                 Content = JsonContent.Create(new
                 {
                     recipient = new[] { PhoneNumber.ToLocal(to, o.DefaultCountryCode) },
-                    sender = o.SenderId!.Trim(),
+                    sender = string.IsNullOrWhiteSpace(senderId) ? o.SenderId!.Trim() : senderId.Trim(),
                     message = content,
                     is_schedule = false
                 })

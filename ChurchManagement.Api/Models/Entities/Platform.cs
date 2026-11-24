@@ -23,6 +23,11 @@ public class Plan : BaseEntity
     public bool AllowMessaging { get; set; } = true;
     public bool AllowCustomBranding { get; set; }
 
+    // Texting: every church can send from the platform's default sender ID. Churches on a plan with this switched on
+    // can have their own sender ID (set by the platform administrator once the SMS provider has approved it).
+    public bool AllowCustomSenderId { get; set; }
+    public int? MonthlySmsLimit { get; set; }              // text messages per calendar month (a long message counts as several). null = no limit
+
     public bool IsActive { get; set; } = true;             // inactive plans cannot be chosen for new subscriptions
     public int SortOrder { get; set; }
 }
@@ -46,6 +51,11 @@ public class Tenant : BaseEntity
     public DateTime? TrialEndsAt { get; set; }
     public DateTime? CurrentPeriodEnd { get; set; }        // paid up to here; null = no expiry
     public string? SuspendedReason { get; set; }
+
+    // The church's own sender ID for texts (11 characters at most). Used only when approved by the SMS provider
+    // and the plan allows it; otherwise the platform's default sender is used. Set by the platform administrator.
+    public string? SmsSenderId { get; set; }
+    public bool SmsSenderApproved { get; set; }
 
     public bool IsDefault { get; set; }
 

@@ -22,6 +22,9 @@ public class SmsBroadcastProcessor(AppDbContext db, ISmsSender sender, IOptions<
 
         var concurrency = Math.Clamp(options.Value.MaxConcurrency, 1, 20);
 
+        // The sender ID was fixed when the broadcast was created (broadcasts from before that column existed use the default)
+        var senderId = string.IsNullOrWhiteSpace(broadcast.SenderId) ? (options.Value.SenderId ?? string.Empty).Trim() : broadcast.SenderId;
+
         while (true)
         {
             var batch = await db.SmsRecipients
@@ -38,7 +41,7 @@ public class SmsBroadcastProcessor(AppDbContext db, ISmsSender sender, IOptions<
                 await gate.WaitAsync(ct);
                 try
                 {
-                    return await sender.SendAsync(r.Phone, r.Content, ct);
+                    return await sender.SendAsync(r.Phone, r.Content, senderId, ct);
                 }
                 finally
                 {

@@ -8,8 +8,15 @@ public class SmsStatusDto
 {
     // False until Sms:Enabled, the Hubtel credentials and the Sender ID are all set
     public bool Configured { get; set; }
+    // The sender ID this church's texts go out under right now
     public string? SenderId { get; set; }
+    public bool UsingDefaultSender { get; set; }
     public int MaxRecipientsPerBroadcast { get; set; }
+
+    // Text messages this calendar month (a long message counts as several) and the plan's limit; null = no limit
+    public int UsedThisMonth { get; set; }
+    public int? MonthlyLimit { get; set; }
+    public int? RemainingThisMonth { get; set; }
 }
 
 public class SmsAudienceRequest : IValidatableObject

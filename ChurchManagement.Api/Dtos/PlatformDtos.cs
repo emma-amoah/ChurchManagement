@@ -17,6 +17,8 @@ public class PlanDto
     public int? MaxUsers { get; set; }
     public bool AllowMessaging { get; set; }
     public bool AllowCustomBranding { get; set; }
+    public bool AllowCustomSenderId { get; set; }
+    public int? MonthlySmsLimit { get; set; }
     public bool IsActive { get; set; }
     public int SortOrder { get; set; }
     public int ChurchCount { get; set; }
@@ -41,6 +43,8 @@ public class PlanRequest
     [Range(1, 100_000)] public int? MaxUsers { get; set; }
     public bool AllowMessaging { get; set; } = true;
     public bool AllowCustomBranding { get; set; }
+    public bool AllowCustomSenderId { get; set; }
+    [Range(1, 10_000_000)] public int? MonthlySmsLimit { get; set; }
     public bool IsActive { get; set; } = true;
     [Range(0, 1000)] public int SortOrder { get; set; }
 }
@@ -79,6 +83,13 @@ public class TenantDto : TenantListItemDto
     public string? ContactPhone { get; set; }
     public string? Notes { get; set; }
     public string? SuspendedReason { get; set; }
+
+    // Texting: the church's own sender ID, whether the provider approved it, what the plan allows, and use this month
+    public string? SmsSenderId { get; set; }
+    public bool SmsSenderApproved { get; set; }
+    public bool PlanAllowsCustomSenderId { get; set; }
+    public int? PlanMonthlySmsLimit { get; set; }
+    public int SmsUsedThisMonth { get; set; }
     public IReadOnlyList<PaymentDto> Payments { get; set; } = [];
 }
 
@@ -130,6 +141,16 @@ public class UpdateTenantRequest
     [EmailAddress, StringLength(256)] public string? ContactEmail { get; set; }
     [StringLength(30)] public string? ContactPhone { get; set; }
     [StringLength(1000)] public string? Notes { get; set; }
+}
+
+public class SetSmsSenderRequest
+{
+    // Letters and digits, at most 11 characters, at least one letter (what SMS providers accept). Empty = remove the church's own sender ID.
+    [RegularExpression("^(?=.*[A-Za-z])[A-Za-z0-9]{3,11}$", ErrorMessage = "Use 3 to 11 letters and digits, with at least one letter. No spaces.")]
+    public string? SenderId { get; set; }
+
+    // True once the SMS provider has approved this sender ID. Until then the church's texts use the default sender.
+    public bool Approved { get; set; }
 }
 
 public class ChangePlanRequest

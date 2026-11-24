@@ -59,6 +59,11 @@ public class PlatformController(IPlatformService platform) : ControllerBase
     public async Task<ActionResult<TenantDto>> UpdateChurch(Guid id, UpdateTenantRequest request, CancellationToken ct) =>
         Ok(await platform.UpdateTenantAsync(id, request, ct));
 
+    // Set (or remove) the church's own text-message sender ID. Needs a plan that includes it.
+    [HttpPut("churches/{id:guid}/sms-sender")]
+    public async Task<ActionResult<TenantDto>> SetSmsSender(Guid id, SetSmsSenderRequest request, CancellationToken ct) =>
+        Ok(await platform.SetSmsSenderAsync(id, request, ct));
+
     [HttpPost("churches/{id:guid}/plan")]
     public async Task<ActionResult<TenantDto>> ChangePlan(Guid id, ChangePlanRequest request, CancellationToken ct) =>
         Ok(await platform.ChangePlanAsync(id, request, ct));
