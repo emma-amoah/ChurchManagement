@@ -13,6 +13,7 @@ public interface IReportService
     Task<DashboardDto> DashboardAsync(CancellationToken ct);
     Task<AttendanceSummaryDto> AttendanceSummaryAsync(DateRangeQuery range, CancellationToken ct);
     Task<GivingSummaryDto> GivingSummaryAsync(DateRangeQuery range, CancellationToken ct);
+    Task<GivingTimelineDto> GivingTimelineAsync(DateRangeQuery range, CancellationToken ct);
     Task<PurgeTokensResult> PurgeTokensAsync(int retainDays, CancellationToken ct);
     Task<TrendsDto> TrendsAsync(int months, CancellationToken ct);
 }
@@ -102,6 +103,17 @@ public class ReportService(AppDbContext db, TimeProvider time, ITenantContext te
         };
     }
 
+    public async Task<GivingTimelineDto> GivingTimelineAsync(DateRangeQuery range, CancellationToken ct)
+    {
+        var (from, to) = ResolveRange(range);
+        var rows = await db.Database
+            .SqlQueryRaw<GivingDayRow>("EXEC dbo.usp_GetGivingByDay @TenantId, @From, @To",
+                TenantParam(), DateParam("@From", from), DateParam("@To", to))
+            .ToListAsync(ct);
+
+        return GivingTimelineBuilder.Build(from, to, rows.Select(r => (r.Day, r.Total)).ToList());
+    }
+
     public async Task<TrendsDto> TrendsAsync(int months, CancellationToken ct)
     {
         if (months is < 1 or > MaxTrendMonths)
@@ -185,6 +197,12 @@ public class ReportService(AppDbContext db, TimeProvider time, ITenantContext te
         public int ActiveMinistries { get; set; }
         public decimal Giving { get; set; }
         public int Contributions { get; set; }
+    }
+
+    internal sealed class GivingDayRow
+    {
+        public DateOnly Day { get; set; }
+        [Precision(18, 2)] public decimal Total { get; set; }
     }
 
     internal sealed class GivingRow
