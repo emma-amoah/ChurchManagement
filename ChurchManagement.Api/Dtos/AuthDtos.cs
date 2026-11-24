@@ -54,6 +54,31 @@ public class ResetPasswordRequest
     public string NewPassword { get; set; } = string.Empty;
 }
 
+public class LockRequest
+{
+    [Required, StringLength(200)]
+    public string RefreshToken { get; set; } = string.Empty;
+}
+
+public class UnlockRequest
+{
+    [Required, StringLength(200)]
+    public string RefreshToken { get; set; } = string.Empty;
+
+    [Required, StringLength(4, MinimumLength = 4)]
+    public string Pin { get; set; } = string.Empty;
+}
+
+public class SetPinRequest
+{
+    [Required, StringLength(4, MinimumLength = 4)]
+    public string Pin { get; set; } = string.Empty;
+
+    // Needed only when replacing an existing PIN
+    [StringLength(100)]
+    public string? Password { get; set; }
+}
+
 public class AuthResponse
 {
     public string AccessToken { get; set; } = string.Empty;

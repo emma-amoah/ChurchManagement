@@ -15,5 +15,8 @@ public class ApplicationUser : IdentityUser<Guid>
 
     public DateTime CreatedAt { get; set; }
 
+    // Hash of the 4-digit quick-unlock PIN (made with the Identity password hasher). null = no PIN set.
+    public string? PinHash { get; set; }
+
     public ICollection<RefreshToken> RefreshTokens { get; set; } = [];
 }

@@ -16,6 +16,10 @@ public class RefreshToken
     public string? ReplacedByTokenHash { get; set; }
     public string? CreatedByIp { get; set; }
 
+    // Quick-unlock PIN: set when the device locks itself, cleared by a successful unlock (a new token is issued)
+    public bool RequiresPin { get; set; }
+    public int PinAttempts { get; set; }
+
     // Two concurrent refreshes of the same token: the second one gets a 409
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];

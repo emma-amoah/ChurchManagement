@@ -12,6 +12,10 @@ public class UserDto
     public bool IsActive { get; set; }
     public IReadOnlyList<string> Roles { get; set; } = [];
     public DateTime CreatedAt { get; set; }
+
+    // Quick-unlock PIN: whether this user has one, and whether their role must set one
+    public bool HasPin { get; set; }
+    public bool MustSetPin { get; set; }
 }
 
 public class CreateUserRequest

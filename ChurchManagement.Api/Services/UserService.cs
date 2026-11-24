@@ -199,13 +199,19 @@ public class UserService(
             throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
     }
 
-    public static UserDto ToDto(ApplicationUser u, IEnumerable<string> roles) => new()
+    public static UserDto ToDto(ApplicationUser u, IEnumerable<string> roles)
     {
-        Id = u.Id,
-        FullName = u.FullName,
-        Email = u.Email ?? string.Empty,
-        IsActive = u.IsActive,
-        Roles = roles.ToList(),
-        CreatedAt = u.CreatedAt
-    };
+        var roleList = roles.ToList();
+        return new UserDto
+        {
+            Id = u.Id,
+            FullName = u.FullName,
+            Email = u.Email ?? string.Empty,
+            IsActive = u.IsActive,
+            Roles = roleList,
+            CreatedAt = u.CreatedAt,
+            HasPin = u.PinHash is not null,
+            MustSetPin = PinRules.MustSetPin(roleList)
+        };
+    }
 }
