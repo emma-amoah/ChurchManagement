@@ -17,7 +17,7 @@ namespace ChurchManagement.Api.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.0")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1005,6 +1005,9 @@ namespace ChurchManagement.Api.Migrations
                     b.Property<bool>("AllowCustomBranding")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("AllowCustomSenderId")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("AllowMessaging")
                         .HasColumnType("bit");
 
@@ -1049,6 +1052,9 @@ namespace ChurchManagement.Api.Migrations
                     b.Property<decimal>("MonthlyPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("MonthlySmsLimit")
+                        .HasColumnType("int");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1170,6 +1176,11 @@ namespace ChurchManagement.Api.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<string>("SenderId")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("nvarchar(11)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1248,6 +1259,11 @@ namespace ChurchManagement.Api.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<int>("Segments")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
 
                     b.Property<DateTime?>("SentAt")
                         .HasColumnType("datetime2");
@@ -1344,6 +1360,13 @@ namespace ChurchManagement.Api.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<bool>("SmsSenderApproved")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SmsSenderId")
+                        .HasMaxLength(11)
+                        .HasColumnType("nvarchar(11)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(15)
@@ -1369,6 +1392,10 @@ namespace ChurchManagement.Api.Migrations
                         .HasFilter("[IsDeleted] = 0");
 
                     b.HasIndex("PlanId");
+
+                    b.HasIndex("SmsSenderId")
+                        .IsUnique()
+                        .HasFilter("[SmsSenderId] IS NOT NULL AND [IsDeleted] = 0");
 
                     b.ToTable("Tenants", (string)null);
                 });
