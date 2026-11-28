@@ -22,6 +22,17 @@ public static partial class MomoRules
     /// <summary>The short code a member puts in the payment note so the treasurer can spot the gift. Derived from the member id, never stored.</summary>
     public static string MemberReference(Guid memberId) => "G" + memberId.ToString("N")[^6..].ToUpperInvariant();
 
+    public static readonly string[] Networks = ["MTN", "Telecel", "AirtelTigo", "Other"];
+
+    /// <summary>Matches a network name ignoring case and returns the canonical spelling. Empty input is allowed (no network).</summary>
+    public static bool TryNormalizeNetwork(string? raw, out string? network)
+    {
+        network = null;
+        if (string.IsNullOrWhiteSpace(raw)) return true;
+        network = Networks.FirstOrDefault(n => string.Equals(n, raw.Trim(), StringComparison.OrdinalIgnoreCase));
+        return network is not null;
+    }
+
     public static bool HasAtMostTwoDecimals(decimal value) => decimal.Round(value, 2) == value;
 
     /// <summary>One batch per calendar month collects the confirmed mobile money gifts, so the month-end banking has one thing to tick.</summary>

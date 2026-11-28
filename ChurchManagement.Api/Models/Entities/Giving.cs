@@ -73,6 +73,9 @@ public class GiftClaim : BaseEntity, ITenantOwned
     public string TransactionId { get; set; } = string.Empty;
     public string? Note { get; set; }
 
+    // MTN, Telecel, AirtelTigo or Other: the network the member paid with
+    public string? Network { get; set; }
+
     public GiftClaimStatus Status { get; set; } = GiftClaimStatus.Pending;
     public DateTime? ReviewedAt { get; set; }
     public Guid? ReviewedBy { get; set; }

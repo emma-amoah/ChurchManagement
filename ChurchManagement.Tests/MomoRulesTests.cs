@@ -40,6 +40,22 @@ public class MomoRulesTests
     public void Amounts_have_at_most_two_decimals(string value, bool ok) =>
         Assert.Equal(ok, MomoRules.HasAtMostTwoDecimals(decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture)));
 
+    [Theory]
+    [InlineData("mtn", "MTN")]
+    [InlineData(" Telecel ", "Telecel")]
+    [InlineData("airteltigo", "AirtelTigo")]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    public void Networks_are_matched_ignoring_case(string? raw, string? expected)
+    {
+        Assert.True(MomoRules.TryNormalizeNetwork(raw, out var network));
+        Assert.Equal(expected, network);
+    }
+
+    [Fact]
+    public void Unknown_network_is_refused() =>
+        Assert.False(MomoRules.TryNormalizeNetwork("Vodafone Cash", out _));
+
     [Fact]
     public void Monthly_batch_is_the_first_of_the_month_with_a_stable_name()
     {

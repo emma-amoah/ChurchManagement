@@ -65,6 +65,7 @@ public class GiftClaimConfiguration : IEntityTypeConfiguration<GiftClaim>
         b.Property(x => x.Amount).HasColumnType("decimal(18,2)");
         b.Property(x => x.TransactionId).IsRequired().HasMaxLength(30);
         b.Property(x => x.Note).HasMaxLength(200);
+        b.Property(x => x.Network).HasMaxLength(12);
         b.Property(x => x.RejectReason).HasMaxLength(300);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
         b.Property(x => x.RowVersion).IsRowVersion();

@@ -10,6 +10,14 @@ public class MomoAccountDto
     public string? AccountName { get; set; }
     // The short code the member writes in the payment note
     public string? MyReference { get; set; }
+    // Active giving types the member can choose from (members cannot call the giving types endpoint)
+    public List<GivingTypeOptionDto> Types { get; set; } = [];
+}
+
+public class GivingTypeOptionDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
 }
 
 public class UpdateMomoAccountRequest
@@ -38,6 +46,10 @@ public class CreateGiftClaimRequest
 
     [StringLength(200)]
     public string? Note { get; set; }
+
+    // MTN, Telecel, AirtelTigo or Other. Optional.
+    [StringLength(12)]
+    public string? Network { get; set; }
 }
 
 public class GiftClaimDto
@@ -52,6 +64,7 @@ public class GiftClaimDto
     public DateOnly SentOn { get; set; }
     public string TransactionId { get; set; } = string.Empty;
     public string? Note { get; set; }
+    public string? Network { get; set; }
     public GiftClaimStatus Status { get; set; }
     public string? RejectReason { get; set; }
     public DateTime CreatedAt { get; set; }

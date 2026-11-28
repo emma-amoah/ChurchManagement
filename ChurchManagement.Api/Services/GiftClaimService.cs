@@ -40,7 +40,9 @@ public class GiftClaimService(
         {
             Number = profile?.MomoNumber,
             AccountName = profile?.MomoAccountName,
-            MyReference = memberId is { } id ? MomoRules.MemberReference(id) : null
+            MyReference = memberId is { } id ? MomoRules.MemberReference(id) : null,
+            Types = await db.GivingTypes.AsNoTracking().Where(t => t.IsActive).OrderBy(t => t.Name)
+                .Select(t => new GivingTypeOptionDto { Id = t.Id, Name = t.Name }).ToListAsync(ct)
         };
     }
 
@@ -71,6 +73,9 @@ public class GiftClaimService(
         if (!MomoRules.HasAtMostTwoDecimals(r.Amount))
             throw new BadRequestException("Amount can have at most 2 decimal places.");
 
+        if (!MomoRules.TryNormalizeNetwork(r.Network, out var network))
+            throw new BadRequestException("Choose MTN, Telecel, AirtelTigo or Other.");
+
         var sentOn = r.SentOn ?? Today;
         if (sentOn > Today) throw new BadRequestException("The date cannot be in the future.");
         if (sentOn < Today.AddDays(-MaxDaysBack)) throw new BadRequestException($"Gifts older than {MaxDaysBack} days must be recorded by the treasurer.");
@@ -91,6 +96,7 @@ public class GiftClaimService(
             Amount = r.Amount,
             SentOn = sentOn,
             TransactionId = txn,
+            Network = network,
             Note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim()
         };
         db.GiftClaims.Add(claim);
@@ -237,6 +243,7 @@ public class GiftClaimService(
         SentOn = c.SentOn,
         TransactionId = c.TransactionId,
         Note = c.Note,
+        Network = c.Network,
         Status = c.Status,
         RejectReason = c.RejectReason,
         CreatedAt = c.CreatedAt,
