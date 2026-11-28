@@ -27,6 +27,12 @@ public class GivingBatch : BaseEntity, ITenantOwned
     public DateTime? ClosedAt { get; set; }
     public Guid? ClosedBy { get; set; }
 
+    // Counted is not the same as banked: set when the money has reached the church's bank account
+    public DateOnly? BankedOn { get; set; }
+    public string? BankedReference { get; set; }
+    public DateTime? BankedAt { get; set; }
+    public Guid? BankedBy { get; set; }
+
     public ICollection<GivingRecord> Records { get; set; } = [];
 }
 

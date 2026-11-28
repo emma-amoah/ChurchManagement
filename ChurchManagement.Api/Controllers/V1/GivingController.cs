@@ -99,6 +99,24 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
     public async Task<ActionResult<GivingBatchDto>> ReopenBatch(Guid id, ReopenGivingBatchRequest request, CancellationToken ct) =>
         Ok(await giving.ReopenBatchAsync(id, request, ct));
 
+    // Month-end: the counted money has reached the bank. Closed batches only
+    [HttpPost("batches/{id:guid}/bank")]
+    [Authorize(Policy = Policies.FinanceStaff)]
+    [ProducesResponseType(typeof(GivingBatchDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<GivingBatchDto>> BankBatch(Guid id, BankGivingBatchRequest request, CancellationToken ct) =>
+        Ok(await giving.BankBatchAsync(id, request, ct));
+
+    // Exceptional step: Admin only, with a reason that is logged
+    [HttpPost("batches/{id:guid}/unbank")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    [ProducesResponseType(typeof(GivingBatchDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<GivingBatchDto>> UnbankBatch(Guid id, UnbankGivingBatchRequest request, CancellationToken ct) =>
+        Ok(await giving.UnbankBatchAsync(id, request, ct));
+
     [HttpDelete("batches/{id:guid}")]
     [Authorize(Policy = Policies.FinanceStaff)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

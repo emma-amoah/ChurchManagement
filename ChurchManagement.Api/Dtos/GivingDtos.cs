@@ -53,6 +53,10 @@ public class GivingBatchDto
     public GivingBatchStatus Status { get; set; }
     public DateTime? ClosedAt { get; set; }
     public string? ClosedByName { get; set; }
+    public DateOnly? BankedOn { get; set; }
+    public string? BankedReference { get; set; }
+    public string? BankedByName { get; set; }
+    public bool IsBanked => BankedOn is not null;
     public string RowVersion { get; set; } = string.Empty;
     public AuditDto Audit { get; set; } = new();
 }
@@ -85,6 +89,28 @@ public class CloseGivingBatchRequest
     public string RowVersion { get; set; } = string.Empty;
 }
 
+public class BankGivingBatchRequest
+{
+    [Required]
+    public string RowVersion { get; set; } = string.Empty;
+
+    [Required]
+    public DateOnly? BankedOn { get; set; }
+
+    // Deposit slip number, MoMo-to-bank transfer reference...
+    [StringLength(60)]
+    public string? Reference { get; set; }
+}
+
+public class UnbankGivingBatchRequest
+{
+    [Required]
+    public string RowVersion { get; set; } = string.Empty;
+
+    [Required, StringLength(300, MinimumLength = 3)]
+    public string Reason { get; set; } = string.Empty;
+}
+
 public class ReopenGivingBatchRequest
 {
     // Reopening a closed batch is an exceptional step, so the reason is mandatory and logged
@@ -97,6 +123,9 @@ public class GivingBatchListQuery : PagedQuery
     public GivingBatchStatus? Status { get; set; }
     public DateOnly? From { get; set; }
     public DateOnly? To { get; set; }
+
+    // true = banked only, false = not banked yet
+    public bool? Banked { get; set; }
 }
 
 public class GivingRecordDto

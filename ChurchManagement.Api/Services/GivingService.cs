@@ -23,6 +23,8 @@ public interface IGivingService
     Task<GivingBatchDto> UpdateBatchAsync(Guid id, UpdateGivingBatchRequest request, CancellationToken ct);
     Task<GivingBatchDto> CloseBatchAsync(Guid id, CloseGivingBatchRequest request, CancellationToken ct);
     Task<GivingBatchDto> ReopenBatchAsync(Guid id, ReopenGivingBatchRequest request, CancellationToken ct);
+    Task<GivingBatchDto> BankBatchAsync(Guid id, BankGivingBatchRequest request, CancellationToken ct);
+    Task<GivingBatchDto> UnbankBatchAsync(Guid id, UnbankGivingBatchRequest request, CancellationToken ct);
     Task DeleteBatchAsync(Guid id, CancellationToken ct);
 
     // records
@@ -101,13 +103,14 @@ public class GivingService(
         if (query.Status is { } status) q = q.Where(b => b.Status == status);
         if (query.From is { } from) q = q.Where(b => b.Date >= from);
         if (query.To is { } to) q = q.Where(b => b.Date <= to);
+        if (query.Banked is { } banked) q = q.Where(b => (b.BankedOn != null) == banked);
 
         var total = await q.CountAsync(ct);
         var page = await q.OrderByDescending(b => b.Date).ThenByDescending(b => b.CreatedAt).ThenBy(b => b.Id)
             .Skip(query.Skip).Take(query.Take).ToListAsync(ct);
 
         var totals = await TotalsAsync(page.Select(b => b.Id).ToList(), ct);
-        var lookup = await names.GetNamesAsync(page.SelectMany(b => new[] { b.CreatedBy, b.UpdatedBy, b.ClosedBy }), ct);
+        var lookup = await names.GetNamesAsync(page.SelectMany(b => new[] { b.CreatedBy, b.UpdatedBy, b.ClosedBy, b.BankedBy }), ct);
 
         return new PagedResult<GivingBatchDto>
         {
@@ -181,6 +184,8 @@ public class GivingService(
                 ?? throw new NotFoundException("Giving batch not found.");
         if (b.Status != GivingBatchStatus.Closed)
             throw new ConflictException("Only a closed batch can be reopened.");
+        if (b.BankedOn is not null)
+            throw new ConflictException("This batch is marked as banked. Remove the banked mark first.");
 
         b.Status = GivingBatchStatus.Open;
         b.ClosedAt = null;
@@ -189,6 +194,42 @@ public class GivingService(
 
         // The reason is part of the audit trail.
         logger.LogWarning("Giving batch {BatchId} REOPENED by {UserId}. Reason: {Reason}", id, currentUser.UserId, r.Reason.Trim());
+        return await GetBatchAsync(id, ct);
+    }
+
+    // Records that the counted money has reached the bank. Only a closed batch can be banked.
+    public async Task<GivingBatchDto> BankBatchAsync(Guid id, BankGivingBatchRequest r, CancellationToken ct)
+    {
+        var b = await db.GivingBatches.FirstOrDefaultAsync(x => x.Id == id, ct)
+                ?? throw new NotFoundException("Giving batch not found.");
+        db.SetClientRowVersion(b, r.RowVersion);
+
+        var problem = BankingRules.CheckBanking(b.Status, b.BankedOn is not null, r.BankedOn!.Value, b.Date, Today);
+        if (problem is not null) throw new ConflictException(problem);
+
+        b.BankedOn = r.BankedOn;
+        b.BankedReference = string.IsNullOrWhiteSpace(r.Reference) ? null : r.Reference.Trim();
+        b.BankedAt = Now;
+        b.BankedBy = currentUser.UserId;
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Giving batch {BatchId} marked banked by {UserId}", id, currentUser.UserId);
+        return await GetBatchAsync(id, ct);
+    }
+
+    // Exceptional step (Admin only, reason logged): the deposit was wrong or reversed
+    public async Task<GivingBatchDto> UnbankBatchAsync(Guid id, UnbankGivingBatchRequest r, CancellationToken ct)
+    {
+        var b = await db.GivingBatches.FirstOrDefaultAsync(x => x.Id == id, ct)
+                ?? throw new NotFoundException("Giving batch not found.");
+        db.SetClientRowVersion(b, r.RowVersion);
+        if (b.BankedOn is null) throw new ConflictException("This batch is not marked as banked.");
+
+        b.BankedOn = null;
+        b.BankedReference = null;
+        b.BankedAt = null;
+        b.BankedBy = null;
+        await db.SaveChangesAsync(ct);
+        logger.LogWarning("Giving batch {BatchId} UNBANKED by {UserId}. Reason: {Reason}", id, currentUser.UserId, r.Reason.Trim());
         return await GetBatchAsync(id, ct);
     }
 
@@ -407,6 +448,9 @@ public class GivingService(
         Status = b.Status,
         ClosedAt = b.ClosedAt,
         ClosedByName = b.ClosedBy is { } c && names.TryGetValue(c, out var cn) ? cn : null,
+        BankedOn = b.BankedOn,
+        BankedReference = b.BankedReference,
+        BankedByName = b.BankedBy is { } bk && names.TryGetValue(bk, out var bn) ? bn : null,
         RowVersion = b.RowVersion.ToRowVersionString(),
         Audit = Audit(b, names)
     };
