@@ -28,6 +28,7 @@ public class AppDbContext(
     public DbSet<GivingType> GivingTypes => Set<GivingType>();
     public DbSet<GivingBatch> GivingBatches => Set<GivingBatch>();
     public DbSet<GivingRecord> GivingRecords => Set<GivingRecord>();
+    public DbSet<GiftClaim> GiftClaims => Set<GiftClaim>();
     public DbSet<SmsBroadcast> SmsBroadcasts => Set<SmsBroadcast>();
     public DbSet<SmsRecipient> SmsRecipients => Set<SmsRecipient>();
     public DbSet<ChurchProfile> ChurchProfiles => Set<ChurchProfile>();

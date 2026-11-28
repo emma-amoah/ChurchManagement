@@ -7,6 +7,10 @@ public class ChurchProfile : BaseEntity, ITenantOwned
 
     public string? Name { get; set; }
 
+    // Where members send mobile money gifts. Shown on the Give page.
+    public string? MomoNumber { get; set; }
+    public string? MomoAccountName { get; set; }
+
     // Logo for light backgrounds, already resized by the web app. Stored as-is after a content check.
     public byte[]? Logo { get; set; }
     public string? LogoContentType { get; set; }

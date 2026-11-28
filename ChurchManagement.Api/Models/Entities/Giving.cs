@@ -53,3 +53,35 @@ public class GivingRecord : BaseEntity, ITenantOwned
     // Money records are never physically deleted: voiding keeps the row and records why
     public string? VoidReason { get; set; }
 }
+
+// A member says "I sent this by mobile money". It is only a claim until a treasurer matches it against the
+// wallet SMS or statement and confirms it; confirming creates the real GivingRecord.
+public class GiftClaim : BaseEntity, ITenantOwned
+{
+    public Guid TenantId { get; set; }
+
+    public Guid MemberId { get; set; }
+    public Member Member { get; set; } = null!;
+
+    public Guid GivingTypeId { get; set; }
+    public GivingType GivingType { get; set; } = null!;
+
+    public decimal Amount { get; set; }
+    public DateOnly SentOn { get; set; }
+
+    // The provider's transaction ID, upper-case without spaces. Unique per church.
+    public string TransactionId { get; set; } = string.Empty;
+    public string? Note { get; set; }
+
+    // MTN, Telecel, AirtelTigo or Other: the network the member paid with
+    public string? Network { get; set; }
+
+    public GiftClaimStatus Status { get; set; } = GiftClaimStatus.Pending;
+    public DateTime? ReviewedAt { get; set; }
+    public Guid? ReviewedBy { get; set; }
+    public string? RejectReason { get; set; }
+
+    // Set when confirmed
+    public Guid? GivingRecordId { get; set; }
+    public GivingRecord? GivingRecord { get; set; }
+}

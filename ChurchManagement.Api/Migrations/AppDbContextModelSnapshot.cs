@@ -336,6 +336,14 @@ namespace ChurchManagement.Api.Migrations
                     b.Property<Guid>("LogoVersion")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("MomoAccountName")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("MomoNumber")
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
                     b.Property<string>("Name")
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
@@ -436,6 +444,107 @@ namespace ChurchManagement.Api.Migrations
                         .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("Gatherings", (string)null);
+                });
+
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.GiftClaim", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("GivingRecordId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("GivingTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Network")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateOnly>("SentOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TransactionId")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GivingRecordId");
+
+                    b.HasIndex("GivingTypeId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("MemberId", "CreatedAt");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.HasIndex("TenantId", "TransactionId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("GiftClaims", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GiftClaims_Amount_Positive", "[Amount] > 0");
+                        });
                 });
 
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.GivingBatch", b =>
@@ -1678,6 +1787,38 @@ namespace ChurchManagement.Api.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.GiftClaim", b =>
+                {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.GivingRecord", "GivingRecord")
+                        .WithMany()
+                        .HasForeignKey("GivingRecordId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ChurchManagement.Api.Models.Entities.GivingType", "GivingType")
+                        .WithMany()
+                        .HasForeignKey("GivingTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("GivingRecord");
+
+                    b.Navigation("GivingType");
+
+                    b.Navigation("Member");
                 });
 
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.GivingBatch", b =>
