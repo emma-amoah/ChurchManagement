@@ -56,3 +56,30 @@ public class GivingRecordConfiguration : IEntityTypeConfiguration<GivingRecord>
         b.HasIndex(x => new { x.GivingTypeId, x.GivenOn });
     }
 }
+
+public class GiftClaimConfiguration : IEntityTypeConfiguration<GiftClaim>
+{
+    public void Configure(EntityTypeBuilder<GiftClaim> b)
+    {
+        b.ToTable("GiftClaims");
+        b.Property(x => x.Amount).HasColumnType("decimal(18,2)");
+        b.Property(x => x.TransactionId).IsRequired().HasMaxLength(30);
+        b.Property(x => x.Note).HasMaxLength(200);
+        b.Property(x => x.RejectReason).HasMaxLength(300);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.RowVersion).IsRowVersion();
+
+        b.ToTable(t => t.HasCheckConstraint("CK_GiftClaims_Amount_Positive", "[Amount] > 0"));
+
+        b.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.GivingType).WithMany().HasForeignKey(x => x.GivingTypeId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.GivingRecord).WithMany().HasForeignKey(x => x.GivingRecordId).OnDelete(DeleteBehavior.Restrict);
+
+        // The same provider transaction can only be claimed once per church
+        b.HasIndex(x => new { x.TenantId, x.TransactionId }).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(x => new { x.Status, x.CreatedAt });
+        b.HasIndex(x => new { x.MemberId, x.CreatedAt });
+        b.HasIndex(x => x.GivingTypeId);
+        b.HasIndex(x => x.GivingRecordId);
+    }
+}

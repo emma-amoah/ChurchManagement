@@ -10,6 +10,8 @@ public class ChurchProfileConfiguration : IEntityTypeConfiguration<ChurchProfile
     {
         b.ToTable("ChurchProfiles");
         b.Property(p => p.Name).HasMaxLength(80);
+        b.Property(p => p.MomoNumber).HasMaxLength(15);
+        b.Property(p => p.MomoAccountName).HasMaxLength(80);
         b.Property(p => p.Logo).HasColumnType("varbinary(max)");
         b.Property(p => p.DarkLogo).HasColumnType("varbinary(max)");
         b.Property(p => p.LogoContentType).HasMaxLength(30);
