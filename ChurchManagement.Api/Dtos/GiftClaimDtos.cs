@@ -92,3 +92,38 @@ public class RejectGiftClaimRequest
     [Required, StringLength(300, MinimumLength = 3)]
     public string Reason { get; set; } = string.Empty;
 }
+
+public class StatementLineDto
+{
+    public DateTime At { get; set; }
+    public string FromNumber { get; set; } = string.Empty;
+    public string FromName { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public string TransactionId { get; set; } = string.Empty;
+    public string? Note { get; set; }
+    // The sender is on another network: the sender's own number may only appear in the note
+    public bool IsInteroperability { get; set; }
+}
+
+public class StatementMatchDto
+{
+    public GiftClaimDto Claim { get; set; } = new();
+    public StatementLineDto Line { get; set; } = new();
+    // "TransactionId", "Phone" or "Possible"
+    public string Level { get; set; } = string.Empty;
+    // Same transaction ID but a different amount: check before confirming
+    public bool AmountDiffers { get; set; }
+}
+
+// Nothing here is stored. The statement is read, matched and forgotten.
+public class StatementPreviewDto
+{
+    public string WalletNumber { get; set; } = string.Empty;
+    public int RowCount { get; set; }
+    public int IncomingCount { get; set; }
+    public List<StatementMatchDto> Matches { get; set; } = [];
+    // Pending gifts that no statement line pays for
+    public List<GiftClaimDto> PendingWithoutPayment { get; set; } = [];
+    // Money that came in but nobody reported
+    public List<StatementLineDto> UnclaimedLines { get; set; } = [];
+}

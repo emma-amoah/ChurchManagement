@@ -17,6 +17,7 @@ public interface IGiftClaimService
     Task<PagedResult<GiftClaimDto>> MineAsync(Guid userId, PagedQuery query, CancellationToken ct);
 
     Task<PagedResult<GiftClaimDto>> ListAsync(GiftClaimListQuery query, CancellationToken ct);
+    Task<List<GiftClaimDto>> PendingForMatchingAsync(CancellationToken ct);
     Task<GiftClaimDto> ConfirmAsync(Guid id, ConfirmGiftClaimRequest request, CancellationToken ct);
     Task<GiftClaimDto> RejectAsync(Guid id, RejectGiftClaimRequest request, CancellationToken ct);
 }
@@ -117,6 +118,11 @@ public class GiftClaimService(
         if (query.Status is { } s) q = q.Where(c => c.Status == s);
         return await PageAsync(q, query, ct);
     }
+
+    // Every pending claim (up to 1,000) for matching against a statement
+    public async Task<List<GiftClaimDto>> PendingForMatchingAsync(CancellationToken ct) =>
+        await db.GiftClaims.AsNoTracking().Where(c => c.Status == GiftClaimStatus.Pending)
+            .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id).Take(1000).Select(Projection).ToListAsync(ct);
 
     public async Task<GiftClaimDto> ConfirmAsync(Guid id, ConfirmGiftClaimRequest r, CancellationToken ct)
     {
