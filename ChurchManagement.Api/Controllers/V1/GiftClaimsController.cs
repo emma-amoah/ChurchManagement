@@ -12,7 +12,7 @@ namespace ChurchManagement.Api.Controllers.V1;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/giving")]
 [Produces("application/json")]
-public class GiftClaimsController(IGiftClaimService claims, ICurrentUser currentUser) : ControllerBase
+public class GiftClaimsController(IGiftClaimService claims, IStatementImportService statements, ICurrentUser currentUser) : ControllerBase
 {
     private Guid UserId => currentUser.UserId ?? throw new UnauthorizedException("Not authenticated.");
 
@@ -49,6 +49,20 @@ public class GiftClaimsController(IGiftClaimService claims, ICurrentUser current
     [ProducesResponseType(typeof(PagedResult<GiftClaimDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<GiftClaimDto>>> List([FromQuery] GiftClaimListQuery query, CancellationToken ct) =>
         Ok(await claims.ListAsync(query, ct));
+
+    public const int MaxStatementBytes = StatementImportService.MaxBytes;
+
+    // Reads an MTN MoMo statement PDF and suggests which pending gifts it pays. Stores nothing.
+    [HttpPost("claims/statement")]
+    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequestSizeLimit(MaxStatementBytes + 64 * 1024)]
+    [ProducesResponseType(typeof(StatementPreviewDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<StatementPreviewDto>> Statement(IFormFile file, CancellationToken ct)
+    {
+        await using var stream = file.OpenReadStream();
+        return Ok(await statements.PreviewAsync(stream, ct));
+    }
 
     [HttpPost("claims/{id:guid}/confirm")]
     [Authorize(Policy = Policies.FinanceStaff)]

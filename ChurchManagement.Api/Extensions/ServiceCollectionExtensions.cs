@@ -145,6 +145,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<IGivingService, GivingService>();
         services.AddScoped<IGiftClaimService, GiftClaimService>();
+        services.AddScoped<IStatementImportService, StatementImportService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IAuthorizationHandler, MinistryManagerHandler>();
         services.AddHttpClient<ISmsSender, BmsSmsSender>(c => c.Timeout = TimeSpan.FromSeconds(30));
