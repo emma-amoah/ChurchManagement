@@ -23,6 +23,7 @@ public class GivingBatchConfiguration : IEntityTypeConfiguration<GivingBatch>
         b.ToTable("GivingBatches");
         b.Property(x => x.Description).HasMaxLength(200);
         b.Property(x => x.DeclaredTotal).HasColumnType("decimal(18,2)");
+        b.Property(x => x.BankedReference).HasMaxLength(60);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
         b.Property(x => x.RowVersion).IsRowVersion();
 
