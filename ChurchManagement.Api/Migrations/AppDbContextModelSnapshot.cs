@@ -553,6 +553,19 @@ namespace ChurchManagement.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("BankedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("BankedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("BankedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("BankedReference")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("datetime2");
 
