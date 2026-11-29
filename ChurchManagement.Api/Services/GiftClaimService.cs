@@ -18,6 +18,7 @@ public interface IGiftClaimService
 
     Task<PagedResult<GiftClaimDto>> ListAsync(GiftClaimListQuery query, CancellationToken ct);
     Task<List<GiftClaimDto>> PendingForMatchingAsync(CancellationToken ct);
+    Task<HashSet<string>> RecordedTransactionIdsAsync(List<string> transactionIds, CancellationToken ct);
     Task<GiftClaimDto> ConfirmAsync(Guid id, ConfirmGiftClaimRequest request, CancellationToken ct);
     Task<GiftClaimDto> RejectAsync(Guid id, RejectGiftClaimRequest request, CancellationToken ct);
 }
@@ -123,6 +124,23 @@ public class GiftClaimService(
     public async Task<List<GiftClaimDto>> PendingForMatchingAsync(CancellationToken ct) =>
         await db.GiftClaims.AsNoTracking().Where(c => c.Status == GiftClaimStatus.Pending)
             .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id).Take(1000).Select(Projection).ToListAsync(ct);
+
+    // Which of these transaction IDs are already in the books: a confirmed gift, or a mobile money giving record
+    public async Task<HashSet<string>> RecordedTransactionIdsAsync(List<string> transactionIds, CancellationToken ct)
+    {
+        if (transactionIds.Count == 0) return [];
+
+        var fromClaims = await db.GiftClaims.AsNoTracking()
+            .Where(c => c.Status == GiftClaimStatus.Confirmed && transactionIds.Contains(c.TransactionId))
+            .Select(c => c.TransactionId).ToListAsync(ct);
+        var fromRecords = await db.GivingRecords.AsNoTracking()
+            .Where(r => r.Method == PaymentMethod.MobileMoney && r.Reference != null && transactionIds.Contains(r.Reference))
+            .Select(r => r.Reference).ToListAsync(ct);
+
+        var result = new HashSet<string>(fromClaims);
+        foreach (var r in fromRecords) if (r is not null) result.Add(r);
+        return result;
+    }
 
     public async Task<GiftClaimDto> ConfirmAsync(Guid id, ConfirmGiftClaimRequest r, CancellationToken ct)
     {

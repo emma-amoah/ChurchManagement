@@ -36,6 +36,11 @@ public class StatementImportService(IGiftClaimService claims, ILogger<StatementI
             throw new BadRequestException("This PDF could not be read. Download the statement again from MTN and try once more.");
         }
 
+        // Payments that are already in the books (an earlier batch, or entered by hand) are not new information
+        var recorded = await claims.RecordedTransactionIdsAsync(
+            parsed.Incoming.Select(l => l.TransactionId).Where(id => id.Length > 0).Distinct().ToList(), ct);
+        var incoming = parsed.Incoming.Where(l => !recorded.Contains(l.TransactionId)).ToList();
+
         var pending = await claims.PendingForMatchingAsync(ct);
         var forMatching = pending.Select(c =>
         {
@@ -44,7 +49,7 @@ public class StatementImportService(IGiftClaimService claims, ILogger<StatementI
             return new StatementClaim(c.Id, phone, c.MemberName, c.Amount, c.SentOn, c.TransactionId);
         }).ToList();
 
-        var matches = StatementMatcher.Match(parsed.Incoming, forMatching);
+        var matches = StatementMatcher.Match(incoming, forMatching);
         var byClaim = pending.ToDictionary(c => c.Id);
         var usedLines = matches.Select(m => m.LineIndex).ToHashSet();
         var matchedClaims = matches.Select(m => m.ClaimId).ToHashSet();
@@ -54,15 +59,16 @@ public class StatementImportService(IGiftClaimService claims, ILogger<StatementI
             WalletNumber = parsed.WalletNumber ?? string.Empty,
             RowCount = parsed.RowCount,
             IncomingCount = parsed.Incoming.Count,
+            AlreadyRecordedCount = parsed.Incoming.Count - incoming.Count,
             Matches = matches.Select(m => new StatementMatchDto
             {
                 Claim = byClaim[m.ClaimId],
-                Line = ToDto(parsed.Incoming[m.LineIndex]),
+                Line = ToDto(incoming[m.LineIndex]),
                 Level = m.Level.ToString(),
                 AmountDiffers = m.AmountDiffers
             }).ToList(),
             PendingWithoutPayment = pending.Where(c => !matchedClaims.Contains(c.Id)).ToList(),
-            UnclaimedLines = parsed.Incoming.Where((_, i) => !usedLines.Contains(i)).Select(ToDto).ToList()
+            UnclaimedLines = incoming.Where((_, i) => !usedLines.Contains(i)).Select(ToDto).ToList()
         };
     }
 

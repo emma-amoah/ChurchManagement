@@ -121,6 +121,8 @@ public class StatementPreviewDto
     public string WalletNumber { get; set; } = string.Empty;
     public int RowCount { get; set; }
     public int IncomingCount { get; set; }
+    // Payments whose transaction ID is already recorded. They are left out of the lists below.
+    public int AlreadyRecordedCount { get; set; }
     public List<StatementMatchDto> Matches { get; set; } = [];
     // Pending gifts that no statement line pays for
     public List<GiftClaimDto> PendingWithoutPayment { get; set; } = [];
