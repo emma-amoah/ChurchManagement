@@ -21,7 +21,7 @@ public class PastorNoteRulesTests
         var policy = options.GetPolicy(Policies.PastorOnly);
         Assert.NotNull(policy);
         var roles = Assert.Single(policy!.Requirements.OfType<Microsoft.AspNetCore.Authorization.Infrastructure.RolesAuthorizationRequirement>()).AllowedRoles;
-        Assert.Equal([Roles.Pastor], roles);
+        Assert.Equal(new[] { Roles.Pastor }, roles.ToArray());
     }
 
     [Fact]
@@ -45,10 +45,10 @@ public class PastorNoteRulesTests
     [Fact]
     public void Tags_are_cleaned_lower_cased_and_limited()
     {
-        var tags = NoteText.CleanTags([" Faith, GRACE ", "faith", "", new string('x', 80)]);
-        Assert.Equal(["faith grace", "faith", new string('x', NoteText.MaxTagLength)], tags);
-        Assert.Equal(",faith grace,faith,", NoteText.PackTags(["faith grace", "faith"]));
-        Assert.Equal(",", NoteText.PackTags([]));
+        var tags = NoteText.CleanTags(new[] { " Faith, GRACE ", "faith", "", new string('x', 80) });
+        Assert.Equal(new[] { "faith grace", "faith", new string('x', NoteText.MaxTagLength) }, tags.ToArray());
+        Assert.Equal(",faith grace,faith,", NoteText.PackTags(new[] { "faith grace", "faith" }));
+        Assert.Equal(",", NoteText.PackTags(Array.Empty<string>()));
         Assert.Empty(NoteText.UnpackTags(","));
         Assert.Equal(NoteText.MaxTags, NoteText.CleanTags(Enumerable.Range(0, 30).Select(i => "t" + i)).Count);
     }
@@ -118,11 +118,11 @@ public class PastorNoteTests(SqlServerFixture fx) : IClassFixture<SqlServerFixtu
         var b = await svc.CreateAsync(Note("Prayer list", "<p>Pray for the sick</p>", "prayer"), CancellationToken.None);
 
         var found = await svc.ListAsync(new PastorNoteListQuery { Search = "FAITH grace" }, CancellationToken.None);
-        Assert.Equal([a.Id], found.Items.Select(n => n.Id));
+        Assert.Equal(new[] { a.Id }, found.Items.Select(n => n.Id).ToArray());
         Assert.Contains("faith", found.Items[0].Snippet);
 
         var byTag = await svc.ListAsync(new PastorNoteListQuery { Tag = "Prayer" }, CancellationToken.None);
-        Assert.Equal([b.Id], byTag.Items.Select(n => n.Id));
+        Assert.Equal(new[] { b.Id }, byTag.Items.Select(n => n.Id).ToArray());
 
         var tags = await svc.TagsAsync(CancellationToken.None);
         Assert.Contains(tags, t => t.Tag == "grace" && t.Count == 1);
