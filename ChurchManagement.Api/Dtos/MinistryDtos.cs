@@ -10,6 +10,8 @@ public class MinistryDto
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
     public bool IsActive { get; set; }
+    public MinistryKind Kind { get; set; }
+    public DateOnly? EndsOn { get; set; }
     public int ActiveMemberCount { get; set; }
     public IReadOnlyList<MemberLookupDto> Leaders { get; set; } = [];
     public string RowVersion { get; set; } = string.Empty;
@@ -25,6 +27,12 @@ public abstract class MinistryWriteModel
     public string? Description { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    [EnumDataType(typeof(MinistryKind))]
+    public MinistryKind Kind { get; set; } = MinistryKind.Ministry;
+
+    // Only meaningful for a special group
+    public DateOnly? EndsOn { get; set; }
 }
 
 public class CreateMinistryRequest : MinistryWriteModel;
@@ -40,6 +48,7 @@ public class MinistryListQuery : PagedQuery
     [StringLength(100)]
     public string? Search { get; set; }
     public bool? IsActive { get; set; }
+    public MinistryKind? Kind { get; set; }
 }
 
 public class MinistryMemberDto
@@ -80,6 +89,7 @@ public class MyMinistryDto
 {
     public Guid MinistryId { get; set; }
     public string MinistryName { get; set; } = string.Empty;
+    public MinistryKind Kind { get; set; }
     public MinistryRole Role { get; set; }
     public DateOnly JoinedOn { get; set; }
 }

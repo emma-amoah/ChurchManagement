@@ -11,6 +11,7 @@ public class MinistryConfiguration : IEntityTypeConfiguration<Ministry>
         b.ToTable("Ministries");
         b.Property(m => m.Name).IsRequired().HasMaxLength(100);
         b.Property(m => m.Description).HasMaxLength(500);
+        b.Property(m => m.Kind).HasConversion<string>().HasMaxLength(15).HasDefaultValue(MinistryKind.Ministry);
         b.Property(m => m.RowVersion).IsRowVersion();
         b.HasIndex(m => new { m.TenantId, m.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
     }
