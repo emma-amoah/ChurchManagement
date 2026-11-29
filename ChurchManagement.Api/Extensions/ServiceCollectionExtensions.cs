@@ -151,6 +151,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IAuthorizationHandler, MinistryManagerHandler>();
         services.AddHttpClient<ISmsSender, BmsSmsSender>(c => c.Timeout = TimeSpan.FromSeconds(30));
+        services.AddHttpClient<ISmsBalanceReader, BmsBalanceReader>(c => c.Timeout = TimeSpan.FromSeconds(10));
+        services.AddScoped<IPlatformSmsService, PlatformSmsService>();
         services.AddSingleton<ISmsQueue, SmsQueue>();
         services.AddScoped<ISmsAllowanceService, SmsAllowanceService>();
         services.AddScoped<ISmsService, SmsService>();
