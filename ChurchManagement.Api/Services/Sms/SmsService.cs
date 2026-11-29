@@ -283,7 +283,7 @@ public class SmsService(
         Placeholder.Replace(message, m => m.Groups[1].Value.Equals("FirstName", StringComparison.OrdinalIgnoreCase) ? t.FirstName : t.FullName);
 
     // Estimate of SMS parts: 160 characters (70 when any non-ASCII character is used); 153 (67) per part when it is split
-    private static int CountSegments(string text)
+    internal static int CountSegments(string text)
     {
         if (text.Length == 0) return 0;
         var unicode = text.Any(c => c > 127);

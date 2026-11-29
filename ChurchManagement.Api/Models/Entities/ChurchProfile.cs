@@ -11,6 +11,9 @@ public class ChurchProfile : BaseEntity, ITenantOwned
     public string? MomoNumber { get; set; }
     public string? MomoAccountName { get; set; }
 
+    // Text the member when their mobile money gift is confirmed or rejected. Off until the church turns it on.
+    public bool SmsOnGiftReview { get; set; }
+
     // Logo for light backgrounds, already resized by the web app. Stored as-is after a content check.
     public byte[]? Logo { get; set; }
     public string? LogoContentType { get; set; }
