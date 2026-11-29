@@ -144,6 +144,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGatheringService, GatheringService>();
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<IAnnouncementService, AnnouncementService>();
+        services.AddScoped<IPastorNoteService, PastorNoteService>();
         services.AddScoped<NotificationService>();
         services.AddScoped<INotificationService>(sp => sp.GetRequiredService<NotificationService>());
         services.AddScoped<INotificationPublisher>(sp => sp.GetRequiredService<NotificationService>());

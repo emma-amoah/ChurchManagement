@@ -24,7 +24,7 @@ public interface IMinistryService
     Task<IReadOnlyList<MyMinistryDto>> MineAsync(Guid userId, CancellationToken ct);
 }
 
-public class MinistryService(AppDbContext db, TimeProvider time, IUserNameLookup names, ICurrentUser currentUser) : IMinistryService
+public class MinistryService(AppDbContext db, TimeProvider time, IUserNameLookup names, ICurrentUser currentUser, INotificationPublisher bell) : IMinistryService
 {
     private bool CallerIsStaff => currentUser.IsInRole(Roles.Admin) || currentUser.IsInRole(Roles.Pastor);
 
@@ -153,6 +153,11 @@ public class MinistryService(AppDbContext db, TimeProvider time, IUserNameLookup
         var mm = new MinistryMember { MinistryId = ministryId, MemberId = member.Id, Role = role, JoinedOn = Today, Member = member };
         db.MinistryMembers.Add(mm);
         await db.SaveChangesAsync(ct);
+
+        // A special group is invisible until you are in it, so tell the person when they are added
+        if (ministry.Kind == MinistryKind.SpecialGroup && member.UserId is { } user)
+            await bell.NotifyUserAsync(user, NotificationType.Group, "Added to a group",
+                $"You have been added to {ministry.Name} as {role}.", $"/ministries/{ministryId}", ct);
         return ToDto(mm);
     }
 

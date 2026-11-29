@@ -15,8 +15,9 @@ public sealed class ActivityAuditInterceptor(
     IOptions<ActivityLogOptions> options,
     TimeProvider time) : SaveChangesInterceptor
 {
-    // Too noisy to be useful (every message status update, ...)
-    private static readonly HashSet<string> Ignored = ["SmsRecipient", "MembershipStatusChange"];
+    // Too noisy to be useful (every message status update, ...). PastorNote is left out on purpose: a pastor's
+    // private notes are autosaved all the time, and the activity log should not even show when they are written.
+    private static readonly HashSet<string> Ignored = ["SmsRecipient", "MembershipStatusChange", "PastorNote"];
     private static readonly HashSet<string> Housekeeping = ["UpdatedAt", "UpdatedBy", "CreatedAt", "CreatedBy", "DeletedAt", "DeletedBy", "RowVersion"];
 
     private sealed record Change(string Entity, string Verb, Guid? TenantId, Guid Id, string[] Fields);

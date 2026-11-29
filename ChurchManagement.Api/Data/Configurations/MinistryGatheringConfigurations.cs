@@ -94,6 +94,22 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
     }
 }
 
+public class PastorNoteConfiguration : IEntityTypeConfiguration<PastorNote>
+{
+    public void Configure(EntityTypeBuilder<PastorNote> b)
+    {
+        b.ToTable("PastorNotes");
+        b.Property(n => n.Title).IsRequired().HasMaxLength(200);
+        b.Property(n => n.Body).IsRequired(); // nvarchar(max)
+        b.Property(n => n.PlainText).IsRequired();
+        b.Property(n => n.Tags).IsRequired().HasMaxLength(400);
+        b.Property(n => n.RowVersion).IsRowVersion();
+
+        // "my notes, pinned first, newest first" is the only way they are read
+        b.HasIndex(n => new { n.OwnerUserId, n.IsPinned, n.UpdatedAt });
+    }
+}
+
 public class ChurchEventConfiguration : IEntityTypeConfiguration<ChurchEvent>
 {
     public void Configure(EntityTypeBuilder<ChurchEvent> b)

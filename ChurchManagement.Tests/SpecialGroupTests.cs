@@ -27,7 +27,22 @@ public class SpecialGroupTests(SqlServerFixture fx) : IClassFixture<SqlServerFix
 
     private static string Tag() => Guid.NewGuid().ToString("N")[..8];
 
-    private MinistryService Service(ICurrentUser who) => new(fx.Db(fx.ChurchA), TimeProvider.System, new NoNames(), who);
+    private sealed class Recorder : INotificationPublisher
+    {
+        public List<(Guid User, NotificationType Type, string? Link)> Sent { get; } = [];
+
+        public Task NotifyUserAsync(Guid userId, NotificationType type, string title, string body, string? link, CancellationToken ct)
+        {
+            Sent.Add((userId, type, link));
+            return Task.CompletedTask;
+        }
+
+        public Task NotifyEveryoneAsync(NotificationType type, string title, string body, string? link, Guid? exceptUserId, CancellationToken ct) =>
+            Task.CompletedTask;
+    }
+
+    private MinistryService Service(ICurrentUser who, Recorder? bell = null) =>
+        new(fx.Db(fx.ChurchA), TimeProvider.System, new NoNames(), who, bell ?? new Recorder());
 
     private sealed record Setup(Guid UserId, Guid MemberId, Guid MyGroup, Guid OtherGroup, Guid Ministry);
 
@@ -43,7 +58,7 @@ public class SpecialGroupTests(SqlServerFixture fx) : IClassFixture<SqlServerFix
         await using (var platform = fx.Db(null)) { platform.Users.Add(user); await platform.SaveChangesAsync(); }
 
         await using var db = fx.Db(fx.ChurchA);
-        var member = new Member { FirstName = "Grace", LastName = "Tester" + tag, Gender = Gender.Female, UserId = user.Id };
+        var member = new Member { FirstName = "Grace", LastName = "Tester" + tag, Gender = Gender.Female, UserId = user.Id, MembershipStatus = MembershipStatus.Active };
         var mine = new Ministry { Name = "Building team " + tag, Kind = MinistryKind.SpecialGroup };
         var other = new Ministry { Name = "Harvest team " + tag, Kind = MinistryKind.SpecialGroup };
         var choir = new Ministry { Name = "Choir " + tag, Kind = MinistryKind.Ministry };
@@ -53,6 +68,23 @@ public class SpecialGroupTests(SqlServerFixture fx) : IClassFixture<SqlServerFix
         db.MinistryMembers.Add(new MinistryMember { MinistryId = mine.Id, MemberId = member.Id, Role = MinistryRole.Volunteer, JoinedOn = DateOnly.FromDateTime(DateTime.UtcNow) });
         await db.SaveChangesAsync();
         return new Setup(user.Id, member.Id, mine.Id, other.Id, choir.Id);
+    }
+
+    [SkippableFact]
+    public async Task Adding_someone_to_a_special_group_tells_them_but_adding_to_a_ministry_does_not()
+    {
+        NeedDatabase();
+        var s = await ArrangeAsync();
+        var bell = new Recorder();
+        var staff = Service(new FakeUser(Guid.NewGuid(), Roles.Pastor), bell);
+
+        await staff.AddMemberAsync(s.OtherGroup, new AddMinistryMemberRequest { MemberId = s.MemberId, Role = MinistryRole.Volunteer }, callerIsStaff: true, CancellationToken.None);
+        await staff.AddMemberAsync(s.Ministry, new AddMinistryMemberRequest { MemberId = s.MemberId, Role = MinistryRole.Volunteer }, callerIsStaff: true, CancellationToken.None);
+
+        var sent = Assert.Single(bell.Sent);
+        Assert.Equal(s.UserId, sent.User);
+        Assert.Equal(NotificationType.Group, sent.Type);
+        Assert.Equal($"/ministries/{s.OtherGroup}", sent.Link);
     }
 
     [SkippableFact]
