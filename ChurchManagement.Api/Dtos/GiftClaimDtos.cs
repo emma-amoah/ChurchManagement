@@ -8,6 +8,8 @@ public class MomoAccountDto
 {
     public string? Number { get; set; }
     public string? AccountName { get; set; }
+    // Whether members are texted when their gift is confirmed or rejected
+    public bool SmsOnReview { get; set; }
     // The short code the member writes in the payment note
     public string? MyReference { get; set; }
     // Active giving types the member can choose from (members cannot call the giving types endpoint)
@@ -28,6 +30,9 @@ public class UpdateMomoAccountRequest
 
     [StringLength(80)]
     public string? AccountName { get; set; }
+
+    // Leave out to keep the current setting
+    public bool? SmsOnReview { get; set; }
 }
 
 public class CreateGiftClaimRequest

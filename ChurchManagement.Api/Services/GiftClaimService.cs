@@ -4,6 +4,7 @@ using ChurchManagement.Api.Extensions;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
+using ChurchManagement.Api.Services.Sms;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChurchManagement.Api.Services;
@@ -27,6 +28,7 @@ public class GiftClaimService(
     AppDbContext db,
     ICurrentUser currentUser,
     TimeProvider time,
+    IGiftSmsNotifier notifier,
     ILogger<GiftClaimService> logger) : IGiftClaimService
 {
     private const int MaxPendingPerMember = 20;
@@ -42,6 +44,7 @@ public class GiftClaimService(
         {
             Number = profile?.MomoNumber,
             AccountName = profile?.MomoAccountName,
+            SmsOnReview = profile?.SmsOnGiftReview ?? false,
             MyReference = memberId is { } id ? MomoRules.MemberReference(id) : null,
             Types = await db.GivingTypes.AsNoTracking().Where(t => t.IsActive).OrderBy(t => t.Name)
                 .Select(t => new GivingTypeOptionDto { Id = t.Id, Name = t.Name }).ToListAsync(ct)
@@ -61,8 +64,9 @@ public class GiftClaimService(
         }
         profile.MomoNumber = number;
         profile.MomoAccountName = string.IsNullOrWhiteSpace(r.AccountName) ? null : r.AccountName.Trim();
+        if (r.SmsOnReview is { } sms) profile.SmsOnGiftReview = sms;
         await db.SaveChangesAsync(ct);
-        return new MomoAccountDto { Number = profile.MomoNumber, AccountName = profile.MomoAccountName };
+        return new MomoAccountDto { Number = profile.MomoNumber, AccountName = profile.MomoAccountName, SmsOnReview = profile.SmsOnGiftReview };
     }
 
     public async Task<GiftClaimDto> CreateAsync(Guid userId, CreateGiftClaimRequest r, CancellationToken ct)
@@ -178,6 +182,7 @@ public class GiftClaimService(
 
         await SaveAsync(ct);
         logger.LogInformation("Gift claim {ClaimId} confirmed by {UserId}", id, currentUser.UserId);
+        await notifier.NotifyReviewedAsync(id, ct);
         return await GetAsync(id, ct);
     }
 
@@ -195,6 +200,7 @@ public class GiftClaimService(
 
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Gift claim {ClaimId} rejected by {UserId}", id, currentUser.UserId);
+        await notifier.NotifyReviewedAsync(id, ct);
         return await GetAsync(id, ct);
     }
 

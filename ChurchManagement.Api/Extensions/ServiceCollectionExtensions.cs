@@ -146,6 +146,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGivingService, GivingService>();
         services.AddScoped<IGiftClaimService, GiftClaimService>();
         services.AddScoped<ITreasurerDeskService, TreasurerDeskService>();
+        services.AddScoped<IGiftSmsNotifier, GiftSmsNotifier>();
         services.AddScoped<IStatementImportService, StatementImportService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IAuthorizationHandler, MinistryManagerHandler>();
