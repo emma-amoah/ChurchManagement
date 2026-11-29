@@ -8,6 +8,11 @@ public class Ministry : BaseEntity, ITenantOwned
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
 
+    public MinistryKind Kind { get; set; } = MinistryKind.Ministry;
+
+    // For a special group: the day it is meant to finish. Informational; marking it complete is IsActive = false.
+    public DateOnly? EndsOn { get; set; }
+
     public ICollection<MinistryMember> Members { get; set; } = [];
 }
 

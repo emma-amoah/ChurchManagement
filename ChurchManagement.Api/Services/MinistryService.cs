@@ -24,13 +24,25 @@ public interface IMinistryService
     Task<IReadOnlyList<MyMinistryDto>> MineAsync(Guid userId, CancellationToken ct);
 }
 
-public class MinistryService(AppDbContext db, TimeProvider time, IUserNameLookup names) : IMinistryService
+public class MinistryService(AppDbContext db, TimeProvider time, IUserNameLookup names, ICurrentUser currentUser) : IMinistryService
 {
+    private bool CallerIsStaff => currentUser.IsInRole(Roles.Admin) || currentUser.IsInRole(Roles.Pastor);
+
+    // Ministries are open to see. A special group is only seen by its current members, and by Admin and Pastor.
+    private IQueryable<Ministry> Visible(IQueryable<Ministry> q)
+    {
+        if (CallerIsStaff) return q;
+        var userId = currentUser.UserId;
+        return q.Where(m => m.Kind == MinistryKind.Ministry
+                            || m.Members.Any(x => x.LeftOn == null && x.Member.UserId == userId));
+    }
+
     private DateOnly Today => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 
     public async Task<PagedResult<MinistryDto>> ListAsync(MinistryListQuery query, CancellationToken ct)
     {
-        var q = db.Ministries.AsNoTracking();
+        var q = Visible(db.Ministries.AsNoTracking());
+        if (query.Kind is { } kind) q = q.Where(m => m.Kind == kind);
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var t = query.Search.Trim();
@@ -59,7 +71,7 @@ public class MinistryService(AppDbContext db, TimeProvider time, IUserNameLookup
 
     public async Task<MinistryDto> GetAsync(Guid id, CancellationToken ct)
     {
-        var m = await db.Ministries.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct)
+        var m = await Visible(db.Ministries.AsNoTracking()).FirstOrDefaultAsync(x => x.Id == id, ct)
                 ?? throw new NotFoundException("Ministry not found.");
         var count = await db.MinistryMembers.CountAsync(x => x.MinistryId == id && x.LeftOn == null, ct);
         var leaders = await LeadersAsync([id], ct);
@@ -101,7 +113,7 @@ public class MinistryService(AppDbContext db, TimeProvider time, IUserNameLookup
 
     public async Task<PagedResult<MinistryMemberDto>> ListMembersAsync(Guid ministryId, MinistryRosterQuery query, CancellationToken ct)
     {
-        if (!await db.Ministries.AnyAsync(m => m.Id == ministryId, ct))
+        if (!await Visible(db.Ministries).AnyAsync(m => m.Id == ministryId, ct))
             throw new NotFoundException("Ministry not found.");
 
         var q = db.MinistryMembers.AsNoTracking().Include(x => x.Member).Where(x => x.MinistryId == ministryId);
@@ -125,7 +137,7 @@ public class MinistryService(AppDbContext db, TimeProvider time, IUserNameLookup
         var ministry = await db.Ministries.AsNoTracking().FirstOrDefaultAsync(m => m.Id == ministryId, ct)
                        ?? throw new NotFoundException("Ministry not found.");
         if (!ministry.IsActive)
-            throw new ConflictException("This ministry is not active.");
+            throw new ConflictException(ministry.Kind == MinistryKind.SpecialGroup ? "This group is completed." : "This ministry is not active.");
 
         var role = r.Role ?? throw new BadRequestException("Role is required.");
         EnsureMayTouchLeaderRole(role, callerIsStaff);
@@ -179,6 +191,7 @@ public class MinistryService(AppDbContext db, TimeProvider time, IUserNameLookup
             {
                 MinistryId = x.MinistryId,
                 MinistryName = x.Ministry.Name,
+                Kind = x.Ministry.Kind,
                 Role = x.Role,
                 JoinedOn = x.JoinedOn
             })
@@ -228,6 +241,8 @@ public class MinistryService(AppDbContext db, TimeProvider time, IUserNameLookup
         m.Name = r.Name.Trim();
         m.Description = string.IsNullOrWhiteSpace(r.Description) ? null : r.Description.Trim();
         m.IsActive = r.IsActive;
+        m.Kind = r.Kind;
+        m.EndsOn = r.Kind == MinistryKind.SpecialGroup ? r.EndsOn : null;
     }
 
     private static MinistryDto ToDto(Ministry m, int count, IReadOnlyList<MemberLookupDto> leaders,
@@ -237,6 +252,8 @@ public class MinistryService(AppDbContext db, TimeProvider time, IUserNameLookup
         Name = m.Name,
         Description = m.Description,
         IsActive = m.IsActive,
+        Kind = m.Kind,
+        EndsOn = m.EndsOn,
         ActiveMemberCount = count,
         Leaders = leaders,
         RowVersion = m.RowVersion.ToRowVersionString(),
