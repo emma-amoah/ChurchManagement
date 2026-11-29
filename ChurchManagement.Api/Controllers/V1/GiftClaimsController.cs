@@ -12,9 +12,15 @@ namespace ChurchManagement.Api.Controllers.V1;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/giving")]
 [Produces("application/json")]
-public class GiftClaimsController(IGiftClaimService claims, IStatementImportService statements, ICurrentUser currentUser) : ControllerBase
+public class GiftClaimsController(IGiftClaimService claims, IStatementImportService statements, ITreasurerDeskService desk, ICurrentUser currentUser) : ControllerBase
 {
     private Guid UserId => currentUser.UserId ?? throw new UnauthorizedException("Not authenticated.");
+
+    // What needs the treasurer's attention: pending gifts, batches to close, money counted but not banked.
+    [HttpGet("desk")]
+    [Authorize(Policy = Policies.FinanceStaff)]
+    [ProducesResponseType(typeof(TreasurerDeskDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<TreasurerDeskDto>> Desk(CancellationToken ct) => Ok(await desk.GetAsync(ct));
 
     // Where to send the money. Any signed-in member can read it.
     [HttpGet("momo-account")]
