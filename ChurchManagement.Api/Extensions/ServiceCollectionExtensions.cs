@@ -143,6 +143,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMinistryService, MinistryService>();
         services.AddScoped<IGatheringService, GatheringService>();
         services.AddScoped<IEventService, EventService>();
+        services.AddScoped<IAnnouncementService, AnnouncementService>();
         services.AddScoped<IGivingService, GivingService>();
         services.AddScoped<IGiftClaimService, GiftClaimService>();
         services.AddScoped<ITreasurerDeskService, TreasurerDeskService>();

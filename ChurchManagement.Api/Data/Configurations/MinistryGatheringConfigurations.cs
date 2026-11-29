@@ -64,6 +64,19 @@ public class AttendanceRecordConfiguration : IEntityTypeConfiguration<Attendance
     }
 }
 
+public class AnnouncementConfiguration : IEntityTypeConfiguration<Announcement>
+{
+    public void Configure(EntityTypeBuilder<Announcement> b)
+    {
+        b.ToTable("Announcements");
+        b.Property(a => a.Title).IsRequired().HasMaxLength(150);
+        b.Property(a => a.Body).IsRequired().HasMaxLength(4000);
+        b.Property(a => a.RowVersion).IsRowVersion();
+
+        b.HasIndex(a => a.ExpiresOn);
+    }
+}
+
 public class ChurchEventConfiguration : IEntityTypeConfiguration<ChurchEvent>
 {
     public void Configure(EntityTypeBuilder<ChurchEvent> b)
