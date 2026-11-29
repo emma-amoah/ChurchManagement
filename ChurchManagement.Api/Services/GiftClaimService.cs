@@ -29,6 +29,7 @@ public class GiftClaimService(
     ICurrentUser currentUser,
     TimeProvider time,
     IGiftSmsNotifier notifier,
+    INotificationPublisher bell,
     ILogger<GiftClaimService> logger) : IGiftClaimService
 {
     private const int MaxPendingPerMember = 20;
@@ -183,6 +184,7 @@ public class GiftClaimService(
         await SaveAsync(ct);
         logger.LogInformation("Gift claim {ClaimId} confirmed by {UserId}", id, currentUser.UserId);
         await notifier.NotifyReviewedAsync(id, ct);
+        await NotifyBellAsync(id, ct);
         return await GetAsync(id, ct);
     }
 
@@ -201,7 +203,31 @@ public class GiftClaimService(
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Gift claim {ClaimId} rejected by {UserId}", id, currentUser.UserId);
         await notifier.NotifyReviewedAsync(id, ct);
+        await NotifyBellAsync(id, ct);
         return await GetAsync(id, ct);
+    }
+
+    // The in-app message for the member. Best effort, like the text.
+    private async Task NotifyBellAsync(Guid claimId, CancellationToken ct)
+    {
+        try
+        {
+            var claim = await db.GiftClaims.AsNoTracking().Include(c => c.GivingType).FirstOrDefaultAsync(c => c.Id == claimId, ct);
+            if (claim is null || claim.Status == GiftClaimStatus.Pending) return;
+            var userId = await db.Members.AsNoTracking().Where(m => m.Id == claim.MemberId).Select(m => m.UserId).FirstOrDefaultAsync(ct);
+            if (userId is not { } user) return;
+
+            if (claim.Status == GiftClaimStatus.Confirmed)
+                await bell.NotifyUserAsync(user, NotificationType.GiftConfirmed, "Gift confirmed",
+                    $"Your GHS {claim.Amount:N2} gift to {claim.GivingType.Name} was confirmed. Thank you!", "/me", ct);
+            else
+                await bell.NotifyUserAsync(user, NotificationType.GiftRejected, "Gift not confirmed",
+                    $"We could not confirm your GHS {claim.Amount:N2} gift (ref {claim.TransactionId}). {claim.RejectReason}", "/me", ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not queue the bell message for claim {ClaimId}", claimId);
+        }
     }
 
     private static void EnsurePending(GiftClaim c)

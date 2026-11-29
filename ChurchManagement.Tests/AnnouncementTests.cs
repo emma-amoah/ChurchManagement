@@ -1,5 +1,6 @@
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Services;
 using Xunit;
 
@@ -14,11 +15,24 @@ public class AnnouncementTests(SqlServerFixture fx) : IClassFixture<SqlServerFix
             Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
     }
 
+    private sealed class Quiet : INotificationPublisher
+    {
+        public Task NotifyUserAsync(Guid userId, NotificationType type, string title, string body, string? link, CancellationToken ct) => Task.CompletedTask;
+        public Task NotifyEveryoneAsync(NotificationType type, string title, string body, string? link, Guid? exceptUserId, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private sealed class Nobody : ICurrentUser
+    {
+        public Guid? UserId => null;
+        public string? IpAddress => null;
+        public bool IsInRole(string role) => false;
+    }
+
     private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
 
-    private AnnouncementService Service(Guid church) => new(fx.Db(church), new NoNames(), TimeProvider.System);
+    private AnnouncementService Service(Guid church) => new(fx.Db(church), new NoNames(), TimeProvider.System, new Quiet(), new Nobody());
 
     private static CreateAnnouncementRequest Notice(string title, bool pinned = false, DateOnly? expires = null) =>
         new() { Title = title, Body = "Details for " + title, IsPinned = pinned, ExpiresOn = expires };

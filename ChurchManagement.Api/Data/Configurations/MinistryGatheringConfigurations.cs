@@ -77,6 +77,22 @@ public class AnnouncementConfiguration : IEntityTypeConfiguration<Announcement>
     }
 }
 
+public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
+{
+    public void Configure(EntityTypeBuilder<Notification> b)
+    {
+        b.ToTable("Notifications");
+        b.Property(n => n.Type).HasConversion<string>().HasMaxLength(20);
+        b.Property(n => n.Title).IsRequired().HasMaxLength(150);
+        b.Property(n => n.Body).IsRequired().HasMaxLength(500);
+        b.Property(n => n.Link).HasMaxLength(200);
+        b.Property(n => n.RowVersion).IsRowVersion();
+
+        // "my unread, newest first" is the only way they are read
+        b.HasIndex(n => new { n.UserId, n.ReadAt, n.CreatedAt });
+    }
+}
+
 public class ChurchEventConfiguration : IEntityTypeConfiguration<ChurchEvent>
 {
     public void Configure(EntityTypeBuilder<ChurchEvent> b)

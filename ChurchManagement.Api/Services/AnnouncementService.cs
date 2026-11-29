@@ -2,6 +2,7 @@ using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Extensions;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,7 +18,7 @@ public interface IAnnouncementService
     Task DeleteAsync(Guid id, CancellationToken ct);
 }
 
-public class AnnouncementService(AppDbContext db, IUserNameLookup names, TimeProvider time) : IAnnouncementService
+public class AnnouncementService(AppDbContext db, IUserNameLookup names, TimeProvider time, INotificationPublisher bell, ICurrentUser currentUser) : IAnnouncementService
 {
     private DateOnly Today => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 
@@ -62,6 +63,9 @@ public class AnnouncementService(AppDbContext db, IUserNameLookup names, TimePro
         Apply(a, r);
         db.Announcements.Add(a);
         await db.SaveChangesAsync(ct);
+
+        // Everyone but the author gets it in their bell (only on creation, so edits do not nag)
+        await bell.NotifyEveryoneAsync(NotificationType.Announcement, a.Title, a.Body, "/", currentUser.UserId, ct);
         return await GetAsync(a.Id, canManage: true, ct);
     }
 
