@@ -14,10 +14,14 @@ namespace ChurchManagement.Api.Controllers.V1;
 [Route("api/v{version:apiVersion}/platform")]
 [Authorize(Policy = Policies.PlatformAdmin)]
 [Produces("application/json")]
-public class PlatformController(IPlatformService platform) : ControllerBase
+public class PlatformController(IPlatformService platform, IPlatformSmsService sms) : ControllerBase
 {
     [HttpGet("summary")]
     public async Task<ActionResult<PlatformSummaryDto>> Summary(CancellationToken ct) => Ok(await platform.SummaryAsync(ct));
+
+    // Provider credit left, and each church's texts this month
+    [HttpGet("sms")]
+    public async Task<ActionResult<PlatformSmsDto>> Sms(CancellationToken ct) => Ok(await sms.GetAsync(ct));
 
     // ----- plans -----
 

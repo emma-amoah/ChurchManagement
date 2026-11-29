@@ -88,6 +88,13 @@ public class StorageOptions
         // How many messages are sent to BMS at the same time
         public int MaxConcurrency { get; set; } = 5;
 
+        // Where the provider reports the account's remaining SMS credit, relative to BaseUrl: GET {BaseUrl}{BalancePath}?key=...
+        // Expected reply: { "status": "success", "balance": 4000, "bonus": 70 }
+        public string BalancePath { get; set; } = "/balance/sms";
+
+        // The back office warns when the remaining credit is at or below this
+        public int LowBalanceWarning { get; set; } = 200;
+
         public bool IsConfigured =>
             Enabled
             && !string.IsNullOrWhiteSpace(ApiKey)
