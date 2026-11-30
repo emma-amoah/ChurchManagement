@@ -23,6 +23,11 @@ public class PlatformController(IPlatformService platform, IPlatformSmsService s
     [HttpGet("sms")]
     public async Task<ActionResult<PlatformSmsDto>> Sms(CancellationToken ct) => Ok(await sms.GetAsync(ct));
 
+    // The platform owner's own "credit is low" level (null puts it back to the default)
+    [HttpPut("sms/warning")]
+    public async Task<ActionResult<PlatformSmsDto>> SetSmsWarning(SetSmsWarningRequest request, CancellationToken ct) =>
+        Ok(await sms.SetWarningAsync(request.LowBalanceWarning, ct));
+
     // ----- plans -----
 
     [HttpGet("plans")]

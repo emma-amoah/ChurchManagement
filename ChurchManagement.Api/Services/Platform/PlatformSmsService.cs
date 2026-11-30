@@ -2,6 +2,7 @@ using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Models;
+using ChurchManagement.Api.Models.Entities;
 using ChurchManagement.Api.Services.Sms;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -11,6 +12,8 @@ namespace ChurchManagement.Api.Services.Platform;
 public interface IPlatformSmsService
 {
     Task<PlatformSmsDto> GetAsync(CancellationToken ct);
+    // Sets the owner's own warning level; null goes back to the default
+    Task<PlatformSmsDto> SetWarningAsync(int? level, CancellationToken ct);
 }
 
 public class PlatformSmsService(AppDbContext db, ISmsBalanceReader balance, IOptions<SmsOptions> options, TimeProvider time) : IPlatformSmsService
@@ -49,6 +52,8 @@ public class PlatformSmsService(AppDbContext db, ISmsBalanceReader balance, IOpt
             .ToList();
 
         var o = options.Value;
+        var custom = await db.PlatformSettings.AsNoTracking().Select(x => x.SmsLowBalanceWarning).FirstOrDefaultAsync(ct);
+        var warning = custom ?? o.LowBalanceWarning;
         var configured = o.IsConfigured;
         var reading = configured ? await balance.GetAsync(ct) : new SmsBalance(null, null, "Text messaging is not set up.");
 
@@ -58,10 +63,27 @@ public class PlatformSmsService(AppDbContext db, ISmsBalanceReader balance, IOpt
             ProviderBalance = reading.Balance,
             ProviderBonus = reading.Bonus,
             BalanceError = reading.Error,
-            LowBalanceWarning = o.LowBalanceWarning,
-            IsLow = reading.Balance is { } b && b <= o.LowBalanceWarning,
+            LowBalanceWarning = warning,
+            DefaultLowBalanceWarning = o.LowBalanceWarning,
+            WarningIsCustom = custom is not null,
+            IsLow = reading.Balance is { } b && b <= warning,
             TotalUsedThisMonth = rows.Sum(r => r.Used),
             Churches = rows
         };
+    }
+
+    public async Task<PlatformSmsDto> SetWarningAsync(int? level, CancellationToken ct)
+    {
+        if (level is < 0 or > 1_000_000) throw new BadRequestException("The warning level must be between 0 and 1,000,000.");
+
+        var row = await db.PlatformSettings.FirstOrDefaultAsync(ct);
+        if (row is null)
+        {
+            row = new PlatformSetting();
+            db.PlatformSettings.Add(row);
+        }
+        row.SmsLowBalanceWarning = level;
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(ct);
     }
 }
