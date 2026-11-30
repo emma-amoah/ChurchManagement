@@ -13,7 +13,7 @@ public class BrevoOptions
 
     // Must be a sender you added and verified in Brevo (Senders, domains & dedicated IPs > Senders)
     public string? SenderEmail { get; set; }
-    public string SenderName { get; set; } = "OVERSEER";
+    public string SenderName { get; set; } = "Overseer";
 
     // Where replies go. Useful while the sender is a free address such as gmail.com
     public string? ReplyTo { get; set; }

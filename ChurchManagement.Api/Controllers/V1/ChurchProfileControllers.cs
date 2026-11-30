@@ -19,7 +19,7 @@ public class BrandingController(IChurchProfileService profile, IEntitlementServi
     [ProducesResponseType(typeof(BrandingDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<BrandingDto>> Get(CancellationToken ct)
     {
-        // Without custom branding in the plan, everyone sees the OVERSEER name and logo
+        // Without custom branding in the plan, everyone sees the Overseer name and logo
         if (!(await entitlements.GetAsync(ct)).AllowCustomBranding)
             return Ok(new BrandingDto(null, false, false, "0"));
         return Ok(await profile.GetAsync(ct));

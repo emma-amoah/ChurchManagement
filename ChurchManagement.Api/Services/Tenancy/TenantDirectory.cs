@@ -11,7 +11,7 @@ public interface ITenantDirectory
 {
     Task<TenantInfo?> FindByCodeAsync(string code, CancellationToken ct);
 
-    /// <summary>The church that existed before OVERSEER served several. Used when no code is given.</summary>
+    /// <summary>The church that existed before Overseer served several. Used when no code is given.</summary>
     Task<TenantInfo?> GetDefaultAsync(CancellationToken ct);
 
     void Forget();

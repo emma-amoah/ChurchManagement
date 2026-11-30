@@ -19,8 +19,8 @@ public class SubscriptionGuardMiddleware(RequestDelegate next)
             var e = await entitlements.GetAsync(context.RequestAborted);
             if (e.ReadOnly)
                 throw new PlanLimitException(e.Status == SubscriptionRules.Expired
-                    ? "Your subscription has ended, so OVERSEER is read-only. Contact OVERSEER to renew."
-                    : "This church's subscription is not active, so OVERSEER is read-only. Contact OVERSEER for help.");
+                    ? "Your subscription has ended, so Overseer is read-only. Contact Overseer to renew."
+                    : "This church's subscription is not active, so Overseer is read-only. Contact Overseer for help.");
         }
 
         await next(context);

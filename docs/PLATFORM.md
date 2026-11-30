@@ -1,4 +1,4 @@
-# OVERSEER platform: back office, plans and subscriptions
+# Overseer platform: back office, plans and subscriptions
 
 ## What it adds
 - `SuperAdmin` role and `/api/v1/platform/*` endpoints (summary, plans, churches, payments, suspend, reactivate, cancel).

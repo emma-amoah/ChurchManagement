@@ -52,7 +52,7 @@ public class SeedOptions
     public string AdminFullName { get; set; } = "System Administrator";
     public string? SuperAdminEmail { get; set; }
     public string? SuperAdminPassword { get; set; }
-    public string SuperAdminFullName { get; set; } = "OVERSEER Platform Administrator";
+    public string SuperAdminFullName { get; set; } = "Overseer Platform Administrator";
 }
 
 public class StorageOptions

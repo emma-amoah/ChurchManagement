@@ -7,7 +7,7 @@ public static class Roles
     public const string Treasurer = "Treasurer";
     public const string Member = "Member";
 
-    /// <summary>The OVERSEER platform account. Deliberately not in <see cref="All"/>, so church administrators can never assign it.</summary>
+    /// <summary>The Overseer platform account. Deliberately not in <see cref="All"/>, so church administrators can never assign it.</summary>
     public const string SuperAdmin = "SuperAdmin";
 
     public static readonly string[] All = [Admin, Pastor, Treasurer, Member];

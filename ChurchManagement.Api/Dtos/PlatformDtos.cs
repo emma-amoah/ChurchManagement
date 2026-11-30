@@ -205,7 +205,7 @@ public class RecentPaymentDto
 public class EntitlementsDto
 {
     public string PlanCode { get; set; } = "unlimited";
-    public string PlanName { get; set; } = "OVERSEER";
+    public string PlanName { get; set; } = "Overseer";
     public string ChurchName { get; set; } = string.Empty;
     public string Status { get; set; } = "Active";
     public DateTime? CurrentPeriodEnd { get; set; }
