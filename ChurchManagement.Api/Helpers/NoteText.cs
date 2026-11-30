@@ -36,7 +36,7 @@ public static partial class NoteText
     // " Faith, GRACE ,faith" -> ["faith", "grace"]: trimmed, lower case, no commas, no repeats, clipped
     public static List<string> CleanTags(IEnumerable<string>? tags) =>
         (tags ?? [])
-            .Select(t => t.Replace(",", " ").Trim().ToLowerInvariant())
+            .Select(t => string.Join(" ", t.Replace(",", " ").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant())
             .Select(t => t.Length > MaxTagLength ? t[..MaxTagLength].Trim() : t)
             .Where(t => t.Length > 0)
             .Distinct()
