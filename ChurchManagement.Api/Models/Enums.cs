@@ -14,4 +14,6 @@ public enum NotificationType { General, GiftConfirmed, GiftRejected, Announcemen
 public enum PaymentMethod { Cash, MobileMoney, Cheque, BankTransfer, Card }
 public enum SmsBroadcastStatus { Queued, Sending, Completed }
 public enum SmsRecipientStatus { Pending, Sent, Failed }
+// How a line in a church's prepaid text-credit history came about
+public enum SmsCreditKind { TopUp, Adjustment, Spend, Refund }
 public enum SmsAudienceKind { ActiveMembers, FirstTimeVisitors, Ministry, SelectedMembers }

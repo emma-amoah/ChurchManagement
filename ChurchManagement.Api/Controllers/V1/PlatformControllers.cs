@@ -3,6 +3,7 @@ using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Services.Platform;
+using ChurchManagement.Api.Services.Sms;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,7 +15,7 @@ namespace ChurchManagement.Api.Controllers.V1;
 [Route("api/v{version:apiVersion}/platform")]
 [Authorize(Policy = Policies.PlatformAdmin)]
 [Produces("application/json")]
-public class PlatformController(IPlatformService platform, IPlatformSmsService sms) : ControllerBase
+public class PlatformController(IPlatformService platform, IPlatformSmsService sms, ISmsWalletService wallet) : ControllerBase
 {
     [HttpGet("summary")]
     public async Task<ActionResult<PlatformSummaryDto>> Summary(CancellationToken ct) => Ok(await platform.SummaryAsync(ct));
@@ -67,6 +68,12 @@ public class PlatformController(IPlatformService platform, IPlatformSmsService s
     [HttpPut("churches/{id:guid}")]
     public async Task<ActionResult<TenantDto>> UpdateChurch(Guid id, UpdateTenantRequest request, CancellationToken ct) =>
         Ok(await platform.UpdateTenantAsync(id, request, ct));
+
+    // Add (plus) or take away (minus) prepaid text credit for a church
+    [HttpPost("churches/{id:guid}/sms-credit")]
+    [ProducesResponseType(typeof(SmsWalletDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SmsWalletDto>> AdjustSmsCredit(Guid id, AdjustSmsCreditRequest request, CancellationToken ct) =>
+        Ok(await wallet.AdjustAsync(id, request.Amount, request.Note, ct));
 
     // Set (or remove) the church's own text-message sender ID. Needs a plan that includes it.
     [HttpPut("churches/{id:guid}/sms-sender")]

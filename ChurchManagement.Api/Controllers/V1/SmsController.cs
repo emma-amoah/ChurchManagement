@@ -13,8 +13,13 @@ namespace ChurchManagement.Api.Controllers.V1;
 [Route("api/v{version:apiVersion}/sms")]
 [Produces("application/json")]
 [Authorize(Policy = Policies.AdminOnly)]
-public class SmsController(ISmsService sms) : ControllerBase
+public class SmsController(ISmsService sms, ISmsWalletService wallet) : ControllerBase
 {
+    // Prepaid text credit left and what happened to it lately
+    [HttpGet("credit")]
+    [ProducesResponseType(typeof(SmsWalletDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SmsWalletDto>> Credit(CancellationToken ct) => Ok(await wallet.GetAsync(ct));
+
     // Is texting set up? The front end shows a warning when it is not
     [HttpGet("status")]
     [ProducesResponseType(typeof(SmsStatusDto), StatusCodes.Status200OK)]

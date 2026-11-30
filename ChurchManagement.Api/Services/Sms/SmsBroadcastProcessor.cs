@@ -8,7 +8,7 @@ namespace ChurchManagement.Api.Services.Sms;
 
 // Sends every pending message of one broadcast and records the outcome of each.
 // Safe to run again on the same broadcast: only Pending recipients are sent.
-public class SmsBroadcastProcessor(AppDbContext db, ISmsSender sender, IOptions<SmsOptions> options, TimeProvider time)
+public class SmsBroadcastProcessor(AppDbContext db, ISmsSender sender, IOptions<SmsOptions> options, TimeProvider time, ISmsWalletService wallet)
 {
     private const int BatchSize = 50;
 
@@ -69,6 +69,9 @@ public class SmsBroadcastProcessor(AppDbContext db, ISmsSender sender, IOptions<
             }
             await db.SaveChangesAsync(ct);
         }
+
+        // Texts that could not be delivered should not cost prepaid credit. Done before completing, so a restart retries it.
+        await wallet.RefundFailedAsync(broadcastId, ct);
 
         broadcast.Status = SmsBroadcastStatus.Completed;
         await db.SaveChangesAsync(ct);

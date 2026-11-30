@@ -39,3 +39,19 @@ public class SmsRecipientConfiguration : IEntityTypeConfiguration<SmsRecipient>
         b.HasIndex(x => new { x.BroadcastId, x.Status });
     }
 }
+
+public class SmsCreditEntryConfiguration : IEntityTypeConfiguration<SmsCreditEntry>
+{
+    public void Configure(EntityTypeBuilder<SmsCreditEntry> b)
+    {
+        b.ToTable("SmsCreditEntries");
+        b.Property(e => e.Kind).HasConversion<string>().HasMaxLength(15);
+        b.Property(e => e.Reference).HasMaxLength(100);
+        b.Property(e => e.Note).HasMaxLength(200);
+        b.Property(e => e.RowVersion).IsRowVersion();
+
+        b.HasIndex(e => new { e.TenantId, e.CreatedAt });
+        // The same payment or broadcast can never be recorded twice for a church
+        b.HasIndex(e => new { e.TenantId, e.Reference }).IsUnique().HasFilter("[Reference] IS NOT NULL AND [IsDeleted] = 0");
+    }
+}

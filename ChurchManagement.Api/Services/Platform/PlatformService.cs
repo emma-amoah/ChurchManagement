@@ -367,7 +367,7 @@ public class PlatformService(
             PlanId = t.PlanId, ContactPhone = t.ContactPhone, Notes = t.Notes, SuspendedReason = t.SuspendedReason,
             SmsSenderId = t.SmsSenderId, SmsSenderApproved = t.SmsSenderApproved,
             PlanAllowsCustomSenderId = t.Plan.AllowCustomSenderId, PlanMonthlySmsLimit = t.Plan.MonthlySmsLimit,
-            SmsUsedThisMonth = await SmsUsedThisMonthAsync(id, ct),
+            SmsUsedThisMonth = await SmsUsedThisMonthAsync(id, ct), SmsCredits = t.SmsCredits,
             Payments = t.Payments.OrderByDescending(p => p.PaidAt).Select(p => new PaymentDto
             {
                 Id = p.Id, Amount = p.Amount, Currency = p.Currency, Method = p.Method.ToString(), Reference = p.Reference,
