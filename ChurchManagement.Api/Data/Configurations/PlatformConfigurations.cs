@@ -19,6 +19,14 @@ public class PlanConfiguration : IEntityTypeConfiguration<Plan>
     }
 }
 
+public class PlatformSettingConfiguration : IEntityTypeConfiguration<PlatformSetting>
+{
+    public void Configure(EntityTypeBuilder<PlatformSetting> b)
+    {
+        b.ToTable("PlatformSettings");
+    }
+}
+
 public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
     public void Configure(EntityTypeBuilder<Tenant> b)
