@@ -25,6 +25,7 @@
     <!-- Pinned on purpose: Swashbuckle 6.9.0 is the version that works with this setup. Do not float it. -->
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.9.0" />
     <PackageReference Include="PdfPig" Version="0.1.9" />
+    <PackageReference Include="WebPush" Version="1.0.12" />
     <None Include="..\sql\procedures\*.sql" Link="sql\procedures\%(Filename)%(Extension)">
     <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

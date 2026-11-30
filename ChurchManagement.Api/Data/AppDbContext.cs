@@ -27,6 +27,7 @@ public class AppDbContext(
     public DbSet<Announcement> Announcements => Set<Announcement>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<PastorNote> PastorNotes => Set<PastorNote>();
+    public DbSet<WebPushSubscription> WebPushSubscriptions => Set<WebPushSubscription>();
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<GivingType> GivingTypes => Set<GivingType>();
     public DbSet<GivingBatch> GivingBatches => Set<GivingBatch>();

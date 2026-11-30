@@ -3,6 +3,7 @@ using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
+using ChurchManagement.Api.Services.Push;
 using ChurchManagement.Api.Services.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +32,7 @@ public class NotificationService(
     ICurrentUser currentUser,
     TimeProvider time,
     ITenantContext tenant,
+    IPushQueue push,
     ILogger<NotificationService> logger) : INotificationService, INotificationPublisher
 {
     private Guid Me => currentUser.UserId ?? throw new UnauthorizedAccessException();
@@ -88,6 +90,7 @@ public class NotificationService(
         {
             db.Notifications.Add(Build(userId, type, title, body, link));
             await db.SaveChangesAsync(ct);
+            QueuePush([userId], type, title, body, link);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -109,11 +112,20 @@ public class NotificationService(
 
             db.Notifications.AddRange(users.Select(id => Build(id, type, title, body, link)));
             await db.SaveChangesAsync(ct);
+            QueuePush(users, type, title, body, link);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Could not save notifications for everyone");
         }
+    }
+
+    // Also alert their phones and browsers. Handed to a background worker, so this never waits for the push services.
+    private void QueuePush(IReadOnlyList<Guid> users, NotificationType type, string title, string body, string? link)
+    {
+        // A lock screen can be seen by anyone: money details stay inside the app
+        var text = type is NotificationType.GiftConfirmed or NotificationType.GiftRejected ? "Open Overseer to see the details." : body;
+        push.Enqueue(new PushJob(tenant.TenantId, users, Clip(title, 60), Clip(text, 120), link, type.ToString()));
     }
 
     private static Notification Build(Guid userId, NotificationType type, string title, string body, string? link) => new()

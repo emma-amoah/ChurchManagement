@@ -4,6 +4,7 @@ using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
 using ChurchManagement.Api.Services;
+using ChurchManagement.Api.Services.Push;
 using ChurchManagement.Api.Services.Tenancy;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -28,11 +29,11 @@ public class NotificationTests(SqlServerFixture fx) : IClassFixture<SqlServerFix
 
     private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
 
-    private NotificationService As(Guid church, Guid? user)
+    private NotificationService As(Guid church, Guid? user, IPushQueue? pushQueue = null)
     {
         var tenant = new TenantContext();
         tenant.Use(church);
-        return new NotificationService(fx.Db(church), new FakeUser(user), TimeProvider.System, tenant, NullLogger<NotificationService>.Instance);
+        return new NotificationService(fx.Db(church), new FakeUser(user), TimeProvider.System, tenant, pushQueue ?? new PushQueue(), NullLogger<NotificationService>.Instance);
     }
 
     private async Task<Guid> AddUserAsync(Guid church, bool active = true)
@@ -128,5 +129,47 @@ public class NotificationTests(SqlServerFixture fx) : IClassFixture<SqlServerFix
         var row = (await As(fx.ChurchA, ann).ListAsync(All, CancellationToken.None)).Items.Single();
         Assert.Equal(150, row.Title.Length);
         Assert.Equal(500, row.Body.Length);
+    }
+}
+
+public class PushHandOffTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+{
+    private sealed class Recording : IPushQueue
+    {
+        public List<PushJob> Jobs { get; } = [];
+        public void Enqueue(PushJob job) => Jobs.Add(job);
+        public IAsyncEnumerable<PushJob> ReadAllAsync(CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class NobodyUser : ICurrentUser
+    {
+        public Guid? UserId => null;
+        public string? IpAddress => null;
+        public bool IsInRole(string role) => false;
+    }
+
+    private NotificationService Service(Recording queue)
+    {
+        var tenant = new TenantContext();
+        tenant.Use(fx.ChurchA);
+        return new NotificationService(fx.Db(fx.ChurchA), new NobodyUser(), TimeProvider.System, tenant, queue, NullLogger<NotificationService>.Instance);
+    }
+
+    [SkippableFact]
+    public async Task A_notification_also_queues_a_push_alert_and_money_details_stay_off_the_lock_screen()
+    {
+        Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+        var queue = new Recording();
+        var user = Guid.NewGuid();
+
+        await Service(queue).NotifyUserAsync(user, NotificationType.GiftConfirmed, "Gift confirmed", "Your GHS 500.00 gift to Tithe was confirmed.", "/me", CancellationToken.None);
+        await Service(queue).NotifyUserAsync(user, NotificationType.Group, "Added to a group", "You have been added to Building team.", "/ministries/1", CancellationToken.None);
+
+        Assert.Equal(2, queue.Jobs.Count);
+        Assert.DoesNotContain("500", queue.Jobs[0].Body);
+        Assert.Equal("Open Overseer to see the details.", queue.Jobs[0].Body);
+        Assert.Equal("You have been added to Building team.", queue.Jobs[1].Body);
+        Assert.Equal(new[] { user }, queue.Jobs[1].UserIds.ToArray());
+        Assert.Equal(fx.ChurchA, queue.Jobs[1].TenantId);
     }
 }

@@ -110,6 +110,23 @@ public class PastorNoteConfiguration : IEntityTypeConfiguration<PastorNote>
     }
 }
 
+public class WebPushSubscriptionConfiguration : IEntityTypeConfiguration<WebPushSubscription>
+{
+    public void Configure(EntityTypeBuilder<WebPushSubscription> b)
+    {
+        b.ToTable("WebPushSubscriptions");
+        b.Property(s => s.Endpoint).IsRequired().HasMaxLength(1000);
+        b.Property(s => s.EndpointHash).IsRequired().HasMaxLength(44);
+        b.Property(s => s.P256dh).IsRequired().HasMaxLength(200);
+        b.Property(s => s.Auth).IsRequired().HasMaxLength(100);
+        b.Property(s => s.UserAgent).HasMaxLength(200);
+        b.Property(s => s.RowVersion).IsRowVersion();
+
+        b.HasIndex(s => s.UserId);
+        b.HasIndex(s => s.EndpointHash); // a device is found by its (hashed) address; the address itself is too long to index
+    }
+}
+
 public class ChurchEventConfiguration : IEntityTypeConfiguration<ChurchEvent>
 {
     public void Configure(EntityTypeBuilder<ChurchEvent> b)
