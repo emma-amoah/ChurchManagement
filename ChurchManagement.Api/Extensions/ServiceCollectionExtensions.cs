@@ -33,6 +33,7 @@ public static class ServiceCollectionExtensions
         services.AddOptions<EmailOptions>().Bind(config.GetSection(EmailOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<PinOptions>().Bind(config.GetSection(PinOptions.SectionName)).ValidateDataAnnotations();
         services.AddOptions<SeedOptions>().Bind(config.GetSection(SeedOptions.SectionName));
+        services.AddOptions<PushOptions>().Bind(config.GetSection(PushOptions.SectionName));
         services.AddOptions<BrevoOptions>().Bind(config.GetSection(BrevoOptions.SectionName));
         services.AddOptions<SmsOptions>().Bind(config.GetSection(SmsOptions.SectionName));
         services.AddOptions<StorageOptions>().Bind(config.GetSection(StorageOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
@@ -146,7 +147,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<IAnnouncementService, AnnouncementService>();
         services.AddScoped<IPastorNoteService, PastorNoteService>();
-        services.AddOptions<PushOptions>().Bind(config.GetSection(PushOptions.SectionName));
         services.AddSingleton<IPushQueue, PushQueue>();
         services.AddScoped<IPushSubscriptionService, PushSubscriptionService>();
         services.AddScoped<PushSender>();
