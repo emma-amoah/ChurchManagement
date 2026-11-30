@@ -31,11 +31,13 @@ BEGIN
           WHERE TenantId = @TenantId AND IsDeleted = 0)                                       AS Households,
 
         (SELECT COUNT(*) FROM dbo.Ministries
-          WHERE TenantId = @TenantId AND IsDeleted = 0 AND IsActive = 1)                      AS ActiveMinistries,
+          WHERE TenantId = @TenantId AND IsDeleted = 0 AND IsActive = 1
+            AND Kind = 'Ministry')                                                            AS ActiveMinistries, -- special groups are not ministries
 
         (SELECT COUNT(DISTINCT mm.MemberId)
            FROM dbo.MinistryMembers mm
            JOIN dbo.Ministries mi ON mi.Id = mm.MinistryId AND mi.IsDeleted = 0 AND mi.TenantId = @TenantId
+                              AND mi.Kind = 'Ministry'
           WHERE mm.TenantId = @TenantId AND mm.IsDeleted = 0 AND mm.LeftOn IS NULL)           AS VolunteersServing,
 
         (SELECT COUNT(*) FROM dbo.Gatherings

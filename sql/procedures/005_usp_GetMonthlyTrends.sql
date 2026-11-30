@@ -86,6 +86,7 @@ BEGIN
         (SELECT COUNT(*) FROM dbo.Ministries mi
           WHERE mi.TenantId = @TenantId
             AND mi.IsActive = 1
+            AND mi.Kind = 'Ministry'                                                                    -- special groups are not ministries
             AND mi.CreatedAt < mr.AsOfEnd
             AND (mi.IsDeleted = 0 OR mi.DeletedAt >= mr.AsOfEnd))                                       AS ActiveMinistries,
 
