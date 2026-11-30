@@ -32,7 +32,7 @@ public class Plan : BaseEntity
     public int SortOrder { get; set; }
 }
 
-// A church that uses OVERSEER, with its plan and billing. "Tenant" in code, "church" on screen.
+// A church that uses Overseer, with its plan and billing. "Tenant" in code, "church" on screen.
 // Today the data of the one church in this database is tied to the tenant marked IsDefault.
 // When the data gets a TenantId, every tenant gets its own slice.
 public class Tenant : BaseEntity

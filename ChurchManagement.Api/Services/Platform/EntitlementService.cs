@@ -82,27 +82,27 @@ public class EntitlementService(AppDbContext db, IMemoryCache cache, TimeProvide
     public async Task RequireBrandingAsync(CancellationToken ct)
     {
         if (!(await GetAsync(ct)).AllowCustomBranding)
-            throw new PlanLimitException("Your church's own name and logo are part of the Premium plan. Contact OVERSEER to upgrade.");
+            throw new PlanLimitException("Your church's own name and logo are part of the Premium plan. Contact Overseer to upgrade.");
     }
 
     public async Task RequireMessagingAsync(CancellationToken ct)
     {
         if (!(await GetAsync(ct)).AllowMessaging)
-            throw new PlanLimitException("Text messaging is not included in your plan. Contact OVERSEER to upgrade.");
+            throw new PlanLimitException("Text messaging is not included in your plan. Contact Overseer to upgrade.");
     }
 
     public async Task RequireMemberRoomAsync(CancellationToken ct)
     {
         var e = await GetAsync(ct);
         if (e.MaxMembers is { } max && await db.Members.CountAsync(ct) >= max)
-            throw new PlanLimitException($"Your plan allows up to {max} members. Contact OVERSEER to upgrade.");
+            throw new PlanLimitException($"Your plan allows up to {max} members. Contact Overseer to upgrade.");
     }
 
     public async Task RequireUserRoomAsync(CancellationToken ct)
     {
         var e = await GetAsync(ct);
         if (e.MaxUsers is { } max && await CountUsersAsync(ct) >= max)
-            throw new PlanLimitException($"Your plan allows up to {max} user accounts. Contact OVERSEER to upgrade.");
+            throw new PlanLimitException($"Your plan allows up to {max} user accounts. Contact Overseer to upgrade.");
     }
 
     public void Invalidate() => Interlocked.Increment(ref _generation);

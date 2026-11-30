@@ -6,7 +6,7 @@ namespace ChurchManagement.Api.Middleware;
 //  - Signed in: the church inside the access token (claim "tid"). A client cannot choose another one.
 //  - Not signed in (sign-in page, public branding): the church code in the "code" query string or the
 //    X-Church-Code header; with no code, the default church (the one that existed before there were several).
-//  - Signed in without a church (the OVERSEER platform account): none, so no church data is visible.
+//  - Signed in without a church (the Overseer platform account): none, so no church data is visible.
 // Runs right after authentication.
 public class TenantResolutionMiddleware(RequestDelegate next)
 {
