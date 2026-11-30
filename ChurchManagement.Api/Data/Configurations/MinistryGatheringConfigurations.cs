@@ -1,3 +1,4 @@
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -11,6 +12,7 @@ public class MinistryConfiguration : IEntityTypeConfiguration<Ministry>
         b.ToTable("Ministries");
         b.Property(m => m.Name).IsRequired().HasMaxLength(100);
         b.Property(m => m.Description).HasMaxLength(500);
+        b.Property(m => m.Kind).HasConversion<string>().HasMaxLength(15).HasDefaultValue(MinistryKind.Ministry);
         b.Property(m => m.RowVersion).IsRowVersion();
         b.HasIndex(m => new { m.TenantId, m.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
     }
@@ -74,6 +76,55 @@ public class AnnouncementConfiguration : IEntityTypeConfiguration<Announcement>
         b.Property(a => a.RowVersion).IsRowVersion();
 
         b.HasIndex(a => a.ExpiresOn);
+    }
+}
+
+public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
+{
+    public void Configure(EntityTypeBuilder<Notification> b)
+    {
+        b.ToTable("Notifications");
+        b.Property(n => n.Type).HasConversion<string>().HasMaxLength(20);
+        b.Property(n => n.Title).IsRequired().HasMaxLength(150);
+        b.Property(n => n.Body).IsRequired().HasMaxLength(500);
+        b.Property(n => n.Link).HasMaxLength(200);
+        b.Property(n => n.RowVersion).IsRowVersion();
+
+        // "my unread, newest first" is the only way they are read
+        b.HasIndex(n => new { n.UserId, n.ReadAt, n.CreatedAt });
+    }
+}
+
+public class PastorNoteConfiguration : IEntityTypeConfiguration<PastorNote>
+{
+    public void Configure(EntityTypeBuilder<PastorNote> b)
+    {
+        b.ToTable("PastorNotes");
+        b.Property(n => n.Title).IsRequired().HasMaxLength(200);
+        b.Property(n => n.Body).IsRequired(); // nvarchar(max)
+        b.Property(n => n.PlainText).IsRequired();
+        b.Property(n => n.Tags).IsRequired().HasMaxLength(400);
+        b.Property(n => n.RowVersion).IsRowVersion();
+
+        // "my notes, pinned first, newest first" is the only way they are read
+        b.HasIndex(n => new { n.OwnerUserId, n.IsPinned, n.UpdatedAt });
+    }
+}
+
+public class WebPushSubscriptionConfiguration : IEntityTypeConfiguration<WebPushSubscription>
+{
+    public void Configure(EntityTypeBuilder<WebPushSubscription> b)
+    {
+        b.ToTable("WebPushSubscriptions");
+        b.Property(s => s.Endpoint).IsRequired().HasMaxLength(1000);
+        b.Property(s => s.EndpointHash).IsRequired().HasMaxLength(44);
+        b.Property(s => s.P256dh).IsRequired().HasMaxLength(200);
+        b.Property(s => s.Auth).IsRequired().HasMaxLength(100);
+        b.Property(s => s.UserAgent).HasMaxLength(200);
+        b.Property(s => s.RowVersion).IsRowVersion();
+
+        b.HasIndex(s => s.UserId);
+        b.HasIndex(s => s.EndpointHash); // a device is found by its (hashed) address; the address itself is too long to index
     }
 }
 
