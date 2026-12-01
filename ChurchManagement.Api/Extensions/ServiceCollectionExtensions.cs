@@ -166,6 +166,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPlatformSmsService, PlatformSmsService>();
         services.AddSingleton<ISmsQueue, SmsQueue>();
         services.AddScoped<ISmsAllowanceService, SmsAllowanceService>();
+        services.AddScoped<ISmsWalletService, SmsWalletService>();
         services.AddScoped<ISmsService, SmsService>();
         services.AddScoped<SmsBroadcastProcessor>();
         services.AddHostedService<SmsDispatcher>();

@@ -29,6 +29,7 @@ public class SmsService(
     IUserNameLookup names,
     IEntitlementService entitlements,
     ISmsAllowanceService allowance,
+    ISmsWalletService wallet,
     ITenantContext tenant) : ISmsService
 {
     private static readonly Regex Placeholder = new(@"\{(\w+)\}", RegexOptions.Compiled);
@@ -48,7 +49,8 @@ public class SmsService(
             MaxRecipientsPerBroadcast = options.Value.MaxRecipientsPerBroadcast,
             UsedThisMonth = a.UsedThisMonth,
             MonthlyLimit = a.MonthlyLimit,
-            RemainingThisMonth = a.Remaining
+            RemainingThisMonth = a.Remaining,
+            WalletCredits = a.WalletCredits
         };
     }
 
@@ -119,17 +121,30 @@ public class SmsService(
         }
 
         var needed = broadcast.Recipients.Sum(x => x.Segments);
-        if (allowed.MonthlyLimit is { } limit && allowed.UsedThisMonth + needed > limit)
+        if (!allowed.Covers(needed))
         {
+            var limit = allowed.MonthlyLimit ?? 0;
             var left = allowed.Remaining ?? 0;
+            var credits = allowed.WalletCredits;
+            var canSend = left + credits;
             throw new BadRequestException(
                 $"Your plan includes {limit} text messages a month (a long message counts as more than one). " +
                 $"You have used {allowed.UsedThisMonth} and this broadcast needs {needed}. " +
-                (left > 0 ? $"You can send {left} more this month: choose a smaller audience or a shorter message." : "The limit resets at the start of next month; ask your administrator about a bigger plan."));
+                (credits > 0 ? $"Your prepaid credit ({credits}) does not cover the rest. " : "") +
+                (canSend > 0 ? $"You can send {canSend} more now: choose a smaller audience or a shorter message." : "The limit resets at the start of next month; ask your administrator about a bigger plan or more text credit."));
         }
 
         db.SmsBroadcasts.Add(broadcast);
-        await db.SaveChangesAsync(ct);
+        // Beyond the plan's monthly texts, prepaid credit pays; the credit is taken in the same save as the broadcast
+        await wallet.TakeAsync(allowed.FromWallet(needed), broadcast.Id, ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("Your text credit changed while this was being sent. Please try again.");
+        }
         queue.Enqueue(tenant.Require(), broadcast.Id); // the background worker takes it from here
 
         return await GetAsync(broadcast.Id, ct);

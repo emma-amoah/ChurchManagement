@@ -17,6 +17,27 @@ public class SmsStatusDto
     public int UsedThisMonth { get; set; }
     public int? MonthlyLimit { get; set; }
     public int? RemainingThisMonth { get; set; }
+
+    // Prepaid credit (message parts) that covers texts beyond the plan's monthly limit
+    public int WalletCredits { get; set; }
+}
+
+// A church's prepaid text credit and its latest history (newest first)
+public class SmsWalletDto
+{
+    public int Credits { get; set; }
+    public IReadOnlyList<SmsCreditEntryDto> Entries { get; set; } = [];
+}
+
+public class SmsCreditEntryDto
+{
+    public Guid Id { get; set; }
+    public DateTime CreatedAt { get; set; }
+    // TopUp, Adjustment, Spend or Refund
+    public string Kind { get; set; } = string.Empty;
+    // Plus = credit added, minus = credit used
+    public int Amount { get; set; }
+    public string? Note { get; set; }
 }
 
 public class SmsAudienceRequest : IValidatableObject

@@ -1596,6 +1596,71 @@ namespace ChurchManagement.Api.Migrations
                     b.ToTable("SmsBroadcasts", (string)null);
                 });
 
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.SmsCreditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CreatedAt");
+
+                    b.HasIndex("TenantId", "Reference")
+                        .IsUnique()
+                        .HasFilter("[Reference] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.ToTable("SmsCreditEntries", (string)null);
+                });
+
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.SmsRecipient", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1751,6 +1816,9 @@ namespace ChurchManagement.Api.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<int>("SmsCredits")
+                        .HasColumnType("int");
 
                     b.Property<bool>("SmsSenderApproved")
                         .HasColumnType("bit");
@@ -2345,6 +2413,15 @@ namespace ChurchManagement.Api.Migrations
                 });
 
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.SmsBroadcast", b =>
+                {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.SmsCreditEntry", b =>
                 {
                     b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
                         .WithMany()

@@ -90,6 +90,8 @@ public class TenantDto : TenantListItemDto
     public bool PlanAllowsCustomSenderId { get; set; }
     public int? PlanMonthlySmsLimit { get; set; }
     public int SmsUsedThisMonth { get; set; }
+    // Prepaid text credit the church has left
+    public int SmsCredits { get; set; }
     public IReadOnlyList<PaymentDto> Payments { get; set; } = [];
 }
 
@@ -218,4 +220,14 @@ public class EntitlementsDto
     public int? MaxUsers { get; set; }
     public int? MemberCount { get; set; }
     public int? UserCount { get; set; }
+}
+
+public class AdjustSmsCreditRequest
+{
+    // Plus adds credit, minus takes it away (message parts)
+    [Range(-1_000_000, 1_000_000)]
+    public int Amount { get; set; }
+
+    [MaxLength(200)]
+    public string? Note { get; set; }
 }

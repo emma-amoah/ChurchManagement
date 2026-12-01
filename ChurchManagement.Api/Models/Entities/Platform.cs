@@ -57,6 +57,9 @@ public class Tenant : BaseEntity
     public string? SmsSenderId { get; set; }
     public bool SmsSenderApproved { get; set; }
 
+    // Prepaid text credit (message parts) used once the plan's monthly texts are gone. Every change has a line in SmsCreditEntry.
+    public int SmsCredits { get; set; }
+
     public bool IsDefault { get; set; }
 
     public ICollection<TenantPayment> Payments { get; set; } = [];

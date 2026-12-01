@@ -21,6 +21,7 @@ public class GiftSmsNotifier(
     AppDbContext db,
     IOptions<SmsOptions> options,
     ISmsAllowanceService allowance,
+    ISmsWalletService wallet,
     IEntitlementService entitlements,
     ISmsQueue queue,
     ITenantContext tenant,
@@ -53,9 +54,9 @@ public class GiftSmsNotifier(
             var segments = Math.Max(1, SmsService.CountSegments(text));
 
             var allowed = await allowance.GetAsync(ct);
-            if (allowed.Remaining is { } left && left < segments)
+            if (!allowed.Covers(segments))
             {
-                logger.LogInformation("Gift text for claim {ClaimId} not sent: monthly SMS limit reached", claimId);
+                logger.LogInformation("Gift text for claim {ClaimId} not sent: monthly SMS limit reached and no prepaid credit left", claimId);
                 return;
             }
 
@@ -76,6 +77,7 @@ public class GiftSmsNotifier(
                 Status = SmsRecipientStatus.Pending
             });
             db.SmsBroadcasts.Add(broadcast);
+            await wallet.TakeAsync(allowed.FromWallet(segments), broadcast.Id, ct); // saved together with the broadcast
             await db.SaveChangesAsync(ct);
             queue.Enqueue(tenant.Require(), broadcast.Id);
         }
