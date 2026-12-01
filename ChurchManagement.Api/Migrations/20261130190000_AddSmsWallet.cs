@@ -49,6 +49,11 @@ namespace ChurchManagement.Api.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "IX_SmsCreditEntries_TenantId",
+                table: "SmsCreditEntries",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_SmsCreditEntries_TenantId_CreatedAt",
                 table: "SmsCreditEntries",
                 columns: new[] { "TenantId", "CreatedAt" });
