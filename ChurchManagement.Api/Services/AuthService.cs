@@ -84,6 +84,15 @@ public class AuthService(
             throw new UnauthorizedException(InvalidCredentials);
         }
 
+        // A church that signed itself up cannot be used until the administrator's email is confirmed. Said plainly,
+        // because the password was right, so this reveals nothing to a stranger.
+        if (user.TenantId is { } signedUpChurch &&
+            await db.Tenants.AsNoTracking().AnyAsync(t => t.Id == signedUpChurch && t.Status == TenantStatus.Unverified, ct))
+        {
+            Audit(ActivityLevel.Info, "Sign-in refused: email not confirmed yet", user);
+            throw new UnauthorizedException("Please confirm your email first. We sent a link when you signed up; you can ask for a new one below.");
+        }
+
         // With a church code the account must belong to that church. Same message as a wrong password,
         // so nobody can use the sign-in page to find out which church an email belongs to.
         // The platform account (no church) is not tied to a code.
@@ -94,6 +103,19 @@ public class AuthService(
             {
                 Audit(ActivityLevel.Warning, "Sign-in refused: church code does not match the account", user);
                 throw new UnauthorizedException(InvalidCredentials);
+            }
+        }
+
+        // People whose role handles money, people or messages must also give their church code
+        // (the same people who must have a PIN). Everyone else may leave it out.
+        if (string.IsNullOrWhiteSpace(request.ChurchCode) && user.TenantId is not null)
+        {
+            var held = await userManager.GetRolesAsync(user);
+            var (_, abilities) = await ChurchRoleService.ForUserAsync(db, user, held, ct);
+            if (PinRules.MustSetPin(held, abilities))
+            {
+                Audit(ActivityLevel.Info, "Sign-in refused: church code needed for this role", user);
+                throw new UnauthorizedException("Enter your church code to sign in. Ask your church administrator if you do not know it.");
             }
         }
 

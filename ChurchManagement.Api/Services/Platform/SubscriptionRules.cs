@@ -14,11 +14,13 @@ public static class SubscriptionRules
     public const string Expired = "Expired";     // grace over: read-only
     public const string Suspended = "Suspended";
     public const string Cancelled = "Cancelled";
+    public const string Unverified = "Unverified";   // self sign-up waiting for the email link
 
     public static string Effective(Tenant t, DateTime now) => t.Status switch
     {
         TenantStatus.Suspended => Suspended,
         TenantStatus.Cancelled => Cancelled,
+        TenantStatus.Unverified => Unverified,
         TenantStatus.Trial => t.TrialEndsAt is null || now <= t.TrialEndsAt ? Trial : Expired,
         _ => t.CurrentPeriodEnd is null || now <= t.CurrentPeriodEnd ? Active
             : now <= t.CurrentPeriodEnd.Value.AddDays(GraceDays) ? PastDue
@@ -26,7 +28,7 @@ public static class SubscriptionRules
     };
 
     // Read-only means people can look at everything but cannot add, change or delete.
-    public static bool IsReadOnly(string effective) => effective is Expired or Suspended or Cancelled;
+    public static bool IsReadOnly(string effective) => effective is Expired or Suspended or Cancelled or Unverified;
 
     public static DateTime AddPeriods(DateTime from, BillingCycle cycle, int periods) =>
         cycle == BillingCycle.Yearly ? from.AddYears(periods) : from.AddMonths(periods);

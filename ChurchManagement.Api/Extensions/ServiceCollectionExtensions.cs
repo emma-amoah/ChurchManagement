@@ -180,6 +180,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<IPlatformService, PlatformService>();
+        services.AddScoped<ISignupService, SignupService>();
         services.AddScoped<IActivityLogService, ActivityLogService>();
         return services;
     }
