@@ -10,6 +10,9 @@ public class ApplicationUser : IdentityUser<Guid>
     // Not filtered automatically (sign-in must find the account first), so services check it by hand.
     public Guid? TenantId { get; set; }
 
+    // The church role that decides what this account may do (see ChurchRole). null only for the platform account.
+    public Guid? ChurchRoleId { get; set; }
+
     // Deactivated users cannot log in and their refresh tokens are revoked
     public bool IsActive { get; set; } = true;
 

@@ -38,6 +38,10 @@ public class UserService(
         if (user.TenantId != church) throw new NotFoundException("User not found.");
     }
 
+    // The church's own copy of a built-in role (null until the church's roles have been set up)
+    private Task<Guid?> SystemRoleIdAsync(string role, CancellationToken ct) =>
+        db.ChurchRoles.AsNoTracking().Where(r => r.IsSystem && r.Name == role).Select(r => (Guid?)r.Id).FirstOrDefaultAsync(ct);
+
     public async Task<PagedResult<UserDto>> ListAsync(UserListQuery query, CancellationToken ct)
     {
         var users = db.Users.AsNoTracking();
@@ -106,7 +110,8 @@ public class UserService(
             FullName = request.FullName.Trim(),
             IsActive = true,
             CreatedAt = time.GetUtcNow().UtcDateTime,
-            TenantId = tenant.Require()
+            TenantId = tenant.Require(),
+            ChurchRoleId = await SystemRoleIdAsync(request.Role, ct)
         };
 
         // Two writes (user + role) must succeed or fail together.
@@ -136,6 +141,8 @@ public class UserService(
         if (current.Count > 0)
             Ensure(await userManager.RemoveFromRolesAsync(user, current));
         Ensure(await userManager.AddToRoleAsync(user, role));
+        user.ChurchRoleId = await SystemRoleIdAsync(role, ct);
+        Ensure(await userManager.UpdateAsync(user));
         await tx.CommitAsync(ct);
         Audit($"Changed the role of {user.FullName} to {role}", user);
 

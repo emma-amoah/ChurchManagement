@@ -36,6 +36,7 @@ public class AppDbContext(
     public DbSet<SmsBroadcast> SmsBroadcasts => Set<SmsBroadcast>();
     public DbSet<SmsRecipient> SmsRecipients => Set<SmsRecipient>();
     public DbSet<SmsCreditEntry> SmsCreditEntries => Set<SmsCreditEntry>();
+    public DbSet<ChurchRole> ChurchRoles => Set<ChurchRole>();
     public DbSet<ChurchProfile> ChurchProfiles => Set<ChurchProfile>();
     public DbSet<Plan> Plans => Set<Plan>();
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
