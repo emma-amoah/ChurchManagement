@@ -55,3 +55,18 @@ public class SignupRulesTests
         Assert.Equal(SubscriptionRules.Expired, SubscriptionRules.Effective(church, now.AddDays(22)));
     }
 }
+
+public class PlansOnOfferTests
+{
+    private static Plan P(string code, decimal price, bool active = true) => new() { Code = code, Name = code, MonthlyPrice = price, IsActive = active };
+
+    [Fact]
+    public void Only_active_priced_plans_other_than_the_trial_are_shown()
+    {
+        Assert.True(SignupRules.IsForSale(P("starter", 150)));
+        Assert.False(SignupRules.IsForSale(P("basic", 0)));          // not priced yet
+        Assert.False(SignupRules.IsForSale(P("old", 100, active: false)));
+        Assert.False(SignupRules.IsForSale(P("trial", 100)));        // the hidden trial plan
+        Assert.False(SignupRules.IsForSale(P("TRIAL", 100)));
+    }
+}

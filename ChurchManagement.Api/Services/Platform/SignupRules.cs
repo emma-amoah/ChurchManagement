@@ -11,6 +11,12 @@ public static class SignupRules
     public const int TrialSmsAllowance = 20;
     public const string TrialPlanCode = "trial";
 
+    // Plans a church is shown on the public sign-up page: switched on, priced, and not the hidden trial plan.
+    // A plan left at price 0 is not for sale yet, so the older starter plans never show up there.
+    public static bool IsForSale(Plan plan) =>
+        plan.IsActive && !plan.IsDeleted && plan.MonthlyPrice > 0 &&
+        !string.Equals(plan.Code, TrialPlanCode, StringComparison.OrdinalIgnoreCase);
+
     // Words that would be confusing or look official in a sign-in code
     private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
     {
