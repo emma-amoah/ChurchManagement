@@ -15,8 +15,8 @@ namespace ChurchManagement.Api.Controllers.V1;
 [Produces("application/json")]
 public class AuthController(IAuthService auth, IUserService users, ICurrentUser currentUser) : ControllerBase
 {
-    // There is no public sign-up: administrators create every user (POST /users), so a stranger can never
-    // get an account in a church just by knowing its code.
+    // Accounts inside a church are created by its administrators (POST /users), so a stranger can never get an account
+    // in a church just by knowing its code. A new church signs itself up through SignupController.
 
     [HttpPost("login")]
     [AllowAnonymous]

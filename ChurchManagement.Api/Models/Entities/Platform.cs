@@ -3,7 +3,8 @@ namespace ChurchManagement.Api.Models.Entities;
 public enum BillingCycle { Monthly = 1, Yearly = 2 }
 
 // What was set by hand. The status people actually see is worked out from this and the dates (SubscriptionRules.Effective).
-public enum TenantStatus { Trial = 1, Active = 2, Suspended = 3, Cancelled = 4 }
+// Unverified: signed up on its own and has not confirmed the administrator's email yet (nobody can sign in, no trial running)
+public enum TenantStatus { Trial = 1, Active = 2, Suspended = 3, Cancelled = 4, Unverified = 5 }
 
 public enum TenantPaymentMethod { MobileMoney = 1, BankTransfer = 2, Cash = 3, Card = 4, Other = 5 }
 
