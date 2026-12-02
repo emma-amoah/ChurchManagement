@@ -313,7 +313,8 @@ public class AuthService(
     private async Task<AuthResponse> IssueTokensAsync(ApplicationUser user, string? ip, RefreshToken? replacing, CancellationToken ct)
     {
         var roles = await userManager.GetRolesAsync(user);
-        var access = tokens.CreateAccessToken(user, roles);
+        var (roleName, permissions) = await ChurchRoleService.ForUserAsync(db, user, roles, ct);
+        var access = tokens.CreateAccessToken(user, roles, permissions);
 
         var raw = tokens.GenerateRefreshToken();
         var entity = new RefreshToken
@@ -340,7 +341,7 @@ public class AuthService(
             AccessTokenExpiresAtUtc = access.ExpiresAtUtc,
             RefreshToken = raw,
             RefreshTokenExpiresAtUtc = entity.ExpiresAt,
-            User = UserService.ToDto(user, roles)
+            User = UserService.ToDto(user, roles, user.ChurchRoleId, roleName, permissions)
         };
     }
 
