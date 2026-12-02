@@ -11,13 +11,6 @@ public static class SignupRules
     public const int TrialSmsAllowance = 20;
     public const string TrialPlanCode = "trial";
 
-    // A church that signed up but never confirmed its email is removed after this many days, so its code and the
-    // administrator's email can be used again. (The confirmation link itself only lasts an hour; a new one can be sent.)
-    public const int UnconfirmedKeepDays = 7;
-
-    public static bool IsAbandoned(Tenant tenant, DateTime now) =>
-        tenant.Status == TenantStatus.Unverified && !tenant.IsDefault && tenant.CreatedAt <= now.AddDays(-UnconfirmedKeepDays);
-
     // Words that would be confusing or look official in a sign-in code
     private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -49,6 +42,13 @@ public static class SignupRules
         if (Reserved.Contains(code)) return "That code is reserved. Please choose another.";
         return null;
     }
+
+    // A church that signed up but never confirmed its email is removed after this many days, so its code and the
+    // administrator's email can be used again. (The confirmation link itself only lasts an hour; a new one can be sent.)
+    public const int UnconfirmedKeepDays = 7;
+
+    public static bool IsAbandoned(Tenant tenant, DateTime now) =>
+        tenant.Status == TenantStatus.Unverified && !tenant.IsDefault && tenant.CreatedAt <= now.AddDays(-UnconfirmedKeepDays);
 
     // The trial starts when the email is confirmed, not when the form is sent
     public static void StartTrial(Tenant tenant, DateTime now)
