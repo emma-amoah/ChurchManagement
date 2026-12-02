@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -15,7 +16,7 @@ namespace ChurchManagement.Api.Controllers.V1;
 public class GatheringsController(IGatheringService gatherings, ICurrentUser currentUser) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.AttendanceManage)]
     [ProducesResponseType(typeof(PagedResult<GatheringDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<GatheringDto>>> List([FromQuery] GatheringListQuery query, CancellationToken ct) =>
         Ok(await gatherings.ListAsync(query, ct));
@@ -27,14 +28,14 @@ public class GatheringsController(IGatheringService gatherings, ICurrentUser cur
         Ok(await gatherings.MineAsync(currentUser.UserId ?? throw new UnauthorizedException("Not authenticated."), query, ct));
 
     [HttpGet("{id:guid}")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.AttendanceManage)]
     [ProducesResponseType(typeof(GatheringDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<GatheringDto>> Get(Guid id, CancellationToken ct) =>
         Ok(await gatherings.GetAsync(id, ct));
 
     [HttpPost]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.AttendanceManage)]
     [ProducesResponseType(typeof(GatheringDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -45,7 +46,7 @@ public class GatheringsController(IGatheringService gatherings, ICurrentUser cur
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.AttendanceManage)]
     [ProducesResponseType(typeof(GatheringDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -54,7 +55,7 @@ public class GatheringsController(IGatheringService gatherings, ICurrentUser cur
 
     // Soft delete; the gathering's attendance is hidden with it
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.AttendanceManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
@@ -64,7 +65,7 @@ public class GatheringsController(IGatheringService gatherings, ICurrentUser cur
     }
 
     [HttpGet("{id:guid}/attendance")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.AttendanceManage)]
     [ProducesResponseType(typeof(PagedResult<AttendeeDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PagedResult<AttendeeDto>>> ListAttendance(Guid id, [FromQuery] PagedQuery query, CancellationToken ct) =>
@@ -73,7 +74,7 @@ public class GatheringsController(IGatheringService gatherings, ICurrentUser cur
     // Send the COMPLETE list of members who were present (plus the rowVersion you received).
     // Safe to repeat. A 409 means someone else saved attendance first: reload and retry.
     [HttpPut("{id:guid}/attendance")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.AttendanceManage)]
     [ProducesResponseType(typeof(AttendanceResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

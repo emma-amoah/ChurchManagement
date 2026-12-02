@@ -247,7 +247,7 @@ public class UserService(
             Permissions = permissions ?? [],
             CreatedAt = u.CreatedAt,
             HasPin = u.PinHash is not null,
-            MustSetPin = PinRules.MustSetPin(roleList)
+            MustSetPin = PinRules.MustSetPin(roleList, permissions)
         };
     }
 }

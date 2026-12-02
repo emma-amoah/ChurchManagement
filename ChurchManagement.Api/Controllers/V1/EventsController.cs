@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,7 +28,7 @@ public class EventsController(IEventService events) : ControllerBase
         Ok(await events.GetAsync(id, ct));
 
     [HttpPost]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.EventsManage)]
     [ProducesResponseType(typeof(EventDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create(CreateEventRequest request, CancellationToken ct)
@@ -37,7 +38,7 @@ public class EventsController(IEventService events) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.EventsManage)]
     [ProducesResponseType(typeof(EventDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -46,7 +47,7 @@ public class EventsController(IEventService events) : ControllerBase
 
     // Soft delete
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.EventsManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)

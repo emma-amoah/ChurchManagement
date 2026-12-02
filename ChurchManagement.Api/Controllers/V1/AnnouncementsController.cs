@@ -15,7 +15,7 @@ namespace ChurchManagement.Api.Controllers.V1;
 [Produces("application/json")]
 public class AnnouncementsController(IAnnouncementService announcements) : ControllerBase
 {
-    private bool CanManage => User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Pastor);
+    private bool CanManage => PermissionCheck.Has(User, Permissions.AnnouncementsManage);
 
     // Pinned first, then newest. Expired ones are left out unless Admin or Pastor asks for them (includeExpired=true).
     [HttpGet]
@@ -30,7 +30,7 @@ public class AnnouncementsController(IAnnouncementService announcements) : Contr
         Ok(await announcements.GetAsync(id, CanManage, ct));
 
     [HttpPost]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.AnnouncementsManage)]
     [ProducesResponseType(typeof(AnnouncementDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create(CreateAnnouncementRequest request, CancellationToken ct)
@@ -40,7 +40,7 @@ public class AnnouncementsController(IAnnouncementService announcements) : Contr
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.AnnouncementsManage)]
     [ProducesResponseType(typeof(AnnouncementDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -49,7 +49,7 @@ public class AnnouncementsController(IAnnouncementService announcements) : Contr
 
     // Soft delete
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.AnnouncementsManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)

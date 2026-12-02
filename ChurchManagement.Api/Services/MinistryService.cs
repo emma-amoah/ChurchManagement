@@ -26,7 +26,7 @@ public interface IMinistryService
 
 public class MinistryService(AppDbContext db, TimeProvider time, IUserNameLookup names, ICurrentUser currentUser, INotificationPublisher bell) : IMinistryService
 {
-    private bool CallerIsStaff => currentUser.IsInRole(Roles.Admin) || currentUser.IsInRole(Roles.Pastor);
+    private bool CallerIsStaff => currentUser.HasPermission(Permissions.MinistriesManage);
 
     // Ministries are open to see. A special group is only seen by its current members, and by Admin and Pastor.
     private IQueryable<Ministry> Visible(IQueryable<Ministry> q)

@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +11,7 @@ namespace ChurchManagement.Api.Controllers.V1;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/households")]
-[Authorize(Policy = Policies.PastoralStaff)]
+[RequirePermission(Permissions.HouseholdsManage)]
 [Produces("application/json")]
 public class HouseholdsController(IHouseholdService households) : ControllerBase
 {

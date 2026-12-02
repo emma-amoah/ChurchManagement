@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +13,7 @@ namespace ChurchManagement.Api.Controllers.V1;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/pastor-notes")]
-[Authorize(Policy = Policies.PastorOnly)]
+[RequirePermission(Permissions.PastorNotesUse)]
 [Produces("application/json")]
 public class PastorNotesController(IPastorNoteService notes) : ControllerBase
 {

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ChurchManagement.Api.Helpers;
 
-// Who may manage a ministry's roster: Admin, Pastor, or an active Leader of that ministry
+// Who may manage a ministry's roster: anyone allowed to manage ministries, or an active Leader of that ministry
 public class MinistryManagerRequirement : IAuthorizationRequirement;
 
 // Resource-based authorization. The resource is the ministry id, so the same user can be allowed
@@ -17,7 +17,7 @@ public class MinistryManagerHandler(AppDbContext db, ICurrentUser currentUser)
     protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context, MinistryManagerRequirement requirement, Guid ministryId)
     {
-        if (context.User.IsInRole(Roles.Admin) || context.User.IsInRole(Roles.Pastor))
+        if (PermissionCheck.Has(context.User, Permissions.MinistriesManage))
         {
             context.Succeed(requirement);
             return;
