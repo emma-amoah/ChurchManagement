@@ -35,7 +35,7 @@ public static class PlatformSeeder
         var offered = new[]
         {
             new Plan { Code = "starter", Name = "Starter", Description = "For small churches. GH₵150 a month for your first 6 months, then GH₵200 a month.", MonthlyPrice = 150, MaxMembers = 150, MaxUsers = 3, AllowMessaging = true, MonthlySmsLimit = 300, SortOrder = 10 },
-            new Plan { Code = "growth", Name = "Growth", Description = "For growing churches with more people to look after.", MonthlyPrice = 400, MaxMembers = 600, MaxUsers = 10, AllowMessaging = true, MonthlySmsLimit = 1000, SortOrder = 11 },
+            new Plan { Code = "standard", Name = "Standard", Description = "For growing churches with more people to look after.", MonthlyPrice = 400, MaxMembers = 600, MaxUsers = 10, AllowMessaging = true, MonthlySmsLimit = 1000, SortOrder = 11 },
             new Plan { Code = "pro", Name = "Pro", Description = "For large churches: your own church name, logo and text sender name.", MonthlyPrice = 750, MaxMembers = 2000, MaxUsers = null, AllowMessaging = true, AllowCustomBranding = true, AllowCustomSenderId = true, MonthlySmsLimit = 2000, SortOrder = 12 },
         };
         var existing = await db.Plans.IgnoreQueryFilters().Select(p => p.Code).ToListAsync(ct);
