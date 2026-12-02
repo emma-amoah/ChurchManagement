@@ -131,6 +131,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IChurchRoleService, ChurchRoleService>();
         services.AddScoped<IAccountStatus, AccountStatus>();
         services.AddScoped<FileEmailSender>();
         services.AddHttpClient<BrevoEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(20));

@@ -11,6 +11,11 @@ public class UserDto
     public string Email { get; set; } = string.Empty;
     public bool IsActive { get; set; }
     public IReadOnlyList<string> Roles { get; set; } = [];
+
+    // The church role (built-in or made by the church) that decides what this account may do
+    public Guid? RoleId { get; set; }
+    public string? RoleName { get; set; }
+    public IReadOnlyList<string> Permissions { get; set; } = [];
     public DateTime CreatedAt { get; set; }
 
     // Quick-unlock PIN: whether this user has one, and whether their role must set one
@@ -29,13 +34,14 @@ public class CreateUserRequest
     [Required, StringLength(100, MinimumLength = 10)]
     public string Password { get; set; } = string.Empty;
 
-    [Required, AllowedValues(Roles.Admin, Roles.Pastor, Roles.Treasurer, Roles.Member)]
+    // The name of one of the church's roles (built-in or its own)
+    [Required, StringLength(60, MinimumLength = 2)]
     public string Role { get; set; } = Roles.Member;
 }
 
 public class SetRoleRequest
 {
-    [Required, AllowedValues(Roles.Admin, Roles.Pastor, Roles.Treasurer, Roles.Member)]
+    [Required, StringLength(60, MinimumLength = 2)]
     public string Role { get; set; } = string.Empty;
 }
 
@@ -44,6 +50,6 @@ public class UserListQuery : PagedQuery
     [StringLength(100)]
     public string? Search { get; set; }
 
-    [AllowedValues(null, Roles.Admin, Roles.Pastor, Roles.Treasurer, Roles.Member)]
+    [StringLength(60)]
     public string? Role { get; set; }
 }

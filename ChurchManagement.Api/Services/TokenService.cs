@@ -13,7 +13,7 @@ public record AccessToken(string Token, DateTime ExpiresAtUtc);
 
 public interface ITokenService
 {
-    AccessToken CreateAccessToken(ApplicationUser user, IEnumerable<string> roles);
+    AccessToken CreateAccessToken(ApplicationUser user, IEnumerable<string> roles, IEnumerable<string>? permissions = null);
 
     // A new random refresh token (raw value, shown to the client once)
     string GenerateRefreshToken();
@@ -27,7 +27,7 @@ public class TokenService(IOptions<JwtOptions> options, TimeProvider time) : ITo
     private readonly JwtOptions _jwt = options.Value;
     private readonly JsonWebTokenHandler _handler = new();
 
-    public AccessToken CreateAccessToken(ApplicationUser user, IEnumerable<string> roles)
+    public AccessToken CreateAccessToken(ApplicationUser user, IEnumerable<string> roles, IEnumerable<string>? permissions = null)
     {
         var now = time.GetUtcNow().UtcDateTime;
         var expires = now.AddMinutes(_jwt.AccessTokenMinutes);
@@ -42,6 +42,8 @@ public class TokenService(IOptions<JwtOptions> options, TimeProvider time) : ITo
         // The church this account belongs to. The platform account has none.
         if (user.TenantId is { } tenantId) claims.Add(new Claim("tid", tenantId.ToString()));
         claims.AddRange(roles.Select(r => new Claim("role", r)));
+        // What the account may do (from its church role). Changes reach the token the next time it is refreshed.
+        if (permissions is not null) claims.AddRange(permissions.Select(p => new Claim("perm", p)));
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.SigningKey));
         var descriptor = new SecurityTokenDescriptor

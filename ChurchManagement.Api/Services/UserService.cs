@@ -38,9 +38,25 @@ public class UserService(
         if (user.TenantId != church) throw new NotFoundException("User not found.");
     }
 
-    // The church's own copy of a built-in role (null until the church's roles have been set up)
-    private Task<Guid?> SystemRoleIdAsync(string role, CancellationToken ct) =>
-        db.ChurchRoles.AsNoTracking().Where(r => r.IsSystem && r.Name == role).Select(r => (Guid?)r.Id).FirstOrDefaultAsync(ct);
+    // A role picked by name: one of the church's own roles. Anything but a built-in role is kept as plain "Member" in the
+    // sign-in system, so the places that still look at the four fixed roles treat it as an ordinary member.
+    private async Task<(Guid? Id, string Name, string IdentityRole)> ResolveRoleAsync(string name, CancellationToken ct)
+    {
+        var wanted = name.Trim();
+        var row = await db.ChurchRoles.AsNoTracking().Where(r => r.Name == wanted)
+            .Select(r => new { r.Id, r.Name, r.IsSystem }).FirstOrDefaultAsync(ct);
+        if (row is not null) return (row.Id, row.Name, row.IsSystem ? row.Name : Roles.Member);
+
+        // A church whose roles have not been set up yet can still use the four built-in names
+        var builtIn = Roles.All.FirstOrDefault(r => r == wanted);
+        if (builtIn is not null) return (null, builtIn, builtIn);
+        throw new BadRequestException("That role does not exist.");
+    }
+
+    private async Task<string?> RoleNameAsync(ApplicationUser user, CancellationToken ct) =>
+        user.ChurchRoleId is { } id
+            ? await db.ChurchRoles.AsNoTracking().Where(r => r.Id == id).Select(r => r.Name).FirstOrDefaultAsync(ct)
+            : null;
 
     public async Task<PagedResult<UserDto>> ListAsync(UserListQuery query, CancellationToken ct)
     {
@@ -59,8 +75,10 @@ public class UserService(
         if (!string.IsNullOrWhiteSpace(query.Role))
         {
             var role = query.Role;
-            users = users.Where(u => db.UserRoles.Any(ur =>
-                ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == role)));
+            users = users.Where(u =>
+                db.ChurchRoles.Any(cr => cr.Id == u.ChurchRoleId && cr.Name == role) ||
+                (u.ChurchRoleId == null && db.UserRoles.Any(ur =>
+                    ur.UserId == u.Id && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == role))));
         }
 
         var total = await users.CountAsync(ct);
@@ -78,9 +96,13 @@ public class UserService(
         var rolesByUser = roleRows.GroupBy(x => x.UserId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(x => x.Name!).ToList());
 
+        var roleIds = page.Where(u => u.ChurchRoleId != null).Select(u => u.ChurchRoleId!.Value).Distinct().ToList();
+        var roleNames = await db.ChurchRoles.AsNoTracking().Where(r => roleIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.Name, ct);
+
         return new PagedResult<UserDto>
         {
-            Items = page.Select(u => ToDto(u, rolesByUser.GetValueOrDefault(u.Id) ?? [])).ToList(),
+            Items = page.Select(u => ToDto(u, rolesByUser.GetValueOrDefault(u.Id) ?? [], null,
+                u.ChurchRoleId is { } rid ? roleNames.GetValueOrDefault(rid) : null)).ToList(),
             Page = query.Page,
             PageSize = query.Take,
             TotalCount = total
@@ -92,7 +114,9 @@ public class UserService(
         var user = await userManager.FindByIdAsync(id.ToString())
                    ?? throw new NotFoundException("User not found.");
         EnsureSameChurch(user);
-        return ToDto(user, await userManager.GetRolesAsync(user));
+        var current = await userManager.GetRolesAsync(user);
+        var (roleName, permissions) = await ChurchRoleService.ForUserAsync(db, user, current, ct);
+        return ToDto(user, current, null, roleName, permissions);
     }
 
     public async Task<UserDto> CreateAsync(CreateUserRequest request, CancellationToken ct)
@@ -102,6 +126,7 @@ public class UserService(
         if (await userManager.FindByEmailAsync(email) is not null)
             throw new ConflictException("An account with this email already exists.");
 
+        var chosen = await ResolveRoleAsync(request.Role, ct);
         var user = new ApplicationUser
         {
             Id = Guid.CreateVersion7(),
@@ -111,17 +136,17 @@ public class UserService(
             IsActive = true,
             CreatedAt = time.GetUtcNow().UtcDateTime,
             TenantId = tenant.Require(),
-            ChurchRoleId = await SystemRoleIdAsync(request.Role, ct)
+            ChurchRoleId = chosen.Id
         };
 
         // Two writes (user + role) must succeed or fail together.
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         Ensure(await userManager.CreateAsync(user, request.Password));
-        Ensure(await userManager.AddToRoleAsync(user, request.Role));
+        Ensure(await userManager.AddToRoleAsync(user, chosen.IdentityRole));
         await tx.CommitAsync(ct);
-        Audit($"Created the account of {user.FullName} ({request.Role})", user);
+        Audit($"Created the account of {user.FullName} ({chosen.Name})", user);
 
-        return ToDto(user, [request.Role]);
+        return ToDto(user, [chosen.IdentityRole], null, chosen.Name);
     }
 
     public async Task<UserDto> SetRoleAsync(Guid id, string role, Guid actorId, CancellationToken ct)
@@ -133,20 +158,21 @@ public class UserService(
                    ?? throw new NotFoundException("User not found.");
         EnsureSameChurch(user);
 
+        var chosen = await ResolveRoleAsync(role, ct);
         var current = await userManager.GetRolesAsync(user);
-        if (current.Contains(Roles.Admin) && role != Roles.Admin && await CountActiveAdminsAsync(ct) <= 1)
+        if (current.Contains(Roles.Admin) && chosen.IdentityRole != Roles.Admin && await CountActiveAdminsAsync(ct) <= 1)
             throw new ConflictException("The last active administrator cannot be demoted.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (current.Count > 0)
             Ensure(await userManager.RemoveFromRolesAsync(user, current));
-        Ensure(await userManager.AddToRoleAsync(user, role));
-        user.ChurchRoleId = await SystemRoleIdAsync(role, ct);
+        Ensure(await userManager.AddToRoleAsync(user, chosen.IdentityRole));
+        user.ChurchRoleId = chosen.Id;
         Ensure(await userManager.UpdateAsync(user));
         await tx.CommitAsync(ct);
-        Audit($"Changed the role of {user.FullName} to {role}", user);
+        Audit($"Changed the role of {user.FullName} to {chosen.Name}", user);
 
-        return ToDto(user, [role]);
+        return ToDto(user, [chosen.IdentityRole], null, chosen.Name);
     }
 
     public async Task<UserDto> SetActiveAsync(Guid id, bool isActive, Guid actorId, CancellationToken ct)
@@ -176,7 +202,7 @@ public class UserService(
         }
 
         Audit(isActive ? $"Activated the account of {user.FullName}" : $"Deactivated the account of {user.FullName}", user);
-        return ToDto(user, roles);
+        return ToDto(user, roles, null, await RoleNameAsync(user, ct));
     }
 
     // Account changes are not covered by the automatic data audit (Identity tables), so they are noted here
@@ -206,7 +232,7 @@ public class UserService(
             throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
     }
 
-    public static UserDto ToDto(ApplicationUser u, IEnumerable<string> roles)
+    public static UserDto ToDto(ApplicationUser u, IEnumerable<string> roles, Guid? roleId = null, string? roleName = null, IReadOnlyList<string>? permissions = null)
     {
         var roleList = roles.ToList();
         return new UserDto
@@ -216,6 +242,9 @@ public class UserService(
             Email = u.Email ?? string.Empty,
             IsActive = u.IsActive,
             Roles = roleList,
+            RoleId = roleId ?? u.ChurchRoleId,
+            RoleName = roleName,
+            Permissions = permissions ?? [],
             CreatedAt = u.CreatedAt,
             HasPin = u.PinHash is not null,
             MustSetPin = PinRules.MustSetPin(roleList)
