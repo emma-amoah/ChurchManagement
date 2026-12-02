@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Services.Sms;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +13,7 @@ namespace ChurchManagement.Api.Controllers.V1;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/sms")]
 [Produces("application/json")]
-[Authorize(Policy = Policies.AdminOnly)]
+[RequirePermission(Permissions.SmsSend)]
 public class SmsController(ISmsService sms, ISmsWalletService wallet) : ControllerBase
 {
     // Prepaid text credit left and what happened to it lately

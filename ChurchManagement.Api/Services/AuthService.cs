@@ -279,7 +279,8 @@ public class AuthService(
                    ?? throw new NotFoundException("User not found.");
 
         var roles = await userManager.GetRolesAsync(user);
-        if (PinRules.MustSetPin(roles))
+        var (_, permissions) = await ChurchRoleService.ForUserAsync(db, user, roles, ct);
+        if (PinRules.MustSetPin(roles, permissions))
             throw new ForbiddenException("Your role must have a PIN, so it cannot be removed.");
 
         user.PinHash = null;

@@ -13,25 +13,21 @@ namespace ChurchManagement.Tests;
 public class PastorNoteRulesTests
 {
     [Fact]
-    public void Only_the_Pastor_role_may_use_the_notepad_and_Admin_is_not_let_in()
+    public void Only_pastors_hold_the_notepad_ability_by_default_and_Admin_is_not_let_in()
     {
-        var options = new AuthorizationOptions();
-        Policies.Register(options);
-
-        var policy = options.GetPolicy(Policies.PastorOnly);
-        Assert.NotNull(policy);
-        var roles = Assert.Single(policy!.Requirements.OfType<Microsoft.AspNetCore.Authorization.Infrastructure.RolesAuthorizationRequirement>()).AllowedRoles;
-        Assert.Equal(new[] { Roles.Pastor }, roles.ToArray());
+        Assert.Contains(Permissions.PastorNotesUse, Permissions.DefaultsFor(Roles.Pastor));
+        Assert.DoesNotContain(Permissions.PastorNotesUse, Permissions.DefaultsFor(Roles.Admin));
+        Assert.DoesNotContain(Permissions.PastorNotesUse, Permissions.DefaultsFor(Roles.Treasurer));
     }
 
     [Fact]
-    public void The_notes_controller_is_locked_to_that_policy()
+    public void The_notes_controller_is_locked_to_that_ability()
     {
         var attribute = typeof(ChurchManagement.Api.Controllers.V1.PastorNotesController)
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: true)
             .Cast<AuthorizeAttribute>()
             .Single();
-        Assert.Equal(Policies.PastorOnly, attribute.Policy);
+        Assert.Equal(PermissionCheck.Prefix + Permissions.PastorNotesUse, attribute.Policy);
     }
 
     [Fact]

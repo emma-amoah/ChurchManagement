@@ -11,7 +11,15 @@ public static class PinRules
     // SuperAdmin is not listed on purpose: add Roles.SuperAdmin here if the platform account should be forced too.
     private static readonly string[] RequiredRoles = [Roles.Admin, Roles.Pastor, Roles.Treasurer];
 
-    public static bool MustSetPin(IEnumerable<string> roles) => roles.Any(r => RequiredRoles.Contains(r));
+    // Abilities that open up money, people records or messaging. Holding any of them makes the PIN compulsory, whatever the role is called.
+    private static readonly string[] SensitivePermissions =
+    [
+        Permissions.MembersView, Permissions.MembersEdit, Permissions.MembersAdmin, Permissions.GivingManage, Permissions.GivingReopen,
+        Permissions.ReportsView, Permissions.SmsSend, Permissions.UsersManage, Permissions.RolesManage, Permissions.PastorNotesUse
+    ];
+
+    public static bool MustSetPin(IEnumerable<string> roles, IEnumerable<string>? permissions = null) =>
+        roles.Any(r => RequiredRoles.Contains(r)) || (permissions?.Any(SensitivePermissions.Contains) ?? false);
 
     // Returns an error message, or null when the PIN is acceptable.
     public static string? Validate(string? pin)

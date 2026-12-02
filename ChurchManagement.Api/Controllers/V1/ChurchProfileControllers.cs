@@ -1,6 +1,7 @@
 using ChurchManagement.Api.Services.Platform;
 using Asp.Versioning;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -44,7 +45,7 @@ public class BrandingController(IChurchProfileService profile, IEntitlementServi
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/church-profile")]
-[Authorize(Policy = Policies.PastoralStaff)]
+[RequirePermission(Permissions.ChurchProfile)]
 [Produces("application/json")]
 public class ChurchProfileController(IChurchProfileService profile) : ControllerBase
 {

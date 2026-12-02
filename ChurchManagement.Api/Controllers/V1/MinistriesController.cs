@@ -37,7 +37,7 @@ public class MinistriesController(
         Ok(await ministries.GetAsync(id, ct));
 
     [HttpPost]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.MinistriesManage)]
     [ProducesResponseType(typeof(MinistryDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -48,7 +48,7 @@ public class MinistriesController(
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.MinistriesManage)]
     [ProducesResponseType(typeof(MinistryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -56,7 +56,7 @@ public class MinistriesController(
         Ok(await ministries.UpdateAsync(id, request, ct));
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.MinistriesManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -109,7 +109,7 @@ public class MinistriesController(
         return NoContent();
     }
 
-    private bool IsStaff() => User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Pastor);
+    private bool IsStaff() => PermissionCheck.Has(User, Permissions.MinistriesManage);
 
     private async Task EnsureManagerAsync(Guid ministryId)
     {

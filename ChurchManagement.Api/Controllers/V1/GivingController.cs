@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -16,13 +17,13 @@ namespace ChurchManagement.Api.Controllers.V1;
 public class GivingController(IGivingService giving, ICurrentUser currentUser) : ControllerBase
 {
     [HttpGet("types")]
-    [Authorize(Policy = Policies.DirectoryReaders)]
+    [RequirePermission(Permissions.MembersLookup, Permissions.GivingManage, Permissions.ReportsView)]
     [ProducesResponseType(typeof(PagedResult<GivingTypeDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<GivingTypeDto>>> ListTypes([FromQuery] GivingTypeListQuery query, CancellationToken ct) =>
         Ok(await giving.ListTypesAsync(query, ct));
 
     [HttpPost("types")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(GivingTypeDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateType(CreateGivingTypeRequest request, CancellationToken ct)
@@ -32,7 +33,7 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
     }
 
     [HttpPut("types/{id:guid}")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(GivingTypeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -40,7 +41,7 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
         Ok(await giving.UpdateTypeAsync(id, request, ct));
 
     [HttpDelete("types/{id:guid}")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -51,20 +52,20 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
     }
 
     [HttpGet("batches")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(PagedResult<GivingBatchDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<GivingBatchDto>>> ListBatches([FromQuery] GivingBatchListQuery query, CancellationToken ct) =>
         Ok(await giving.ListBatchesAsync(query, ct));
 
     [HttpGet("batches/{id:guid}")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(GivingBatchDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<GivingBatchDto>> GetBatch(Guid id, CancellationToken ct) =>
         Ok(await giving.GetBatchAsync(id, ct));
 
     [HttpPost("batches")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(GivingBatchDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateBatch(CreateGivingBatchRequest request, CancellationToken ct)
@@ -74,7 +75,7 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
     }
 
     [HttpPut("batches/{id:guid}")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(GivingBatchDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -83,7 +84,7 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
 
     // Freezes the batch. Fails with 409 unless the records add up to exactly the declared total
     [HttpPost("batches/{id:guid}/close")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(GivingBatchDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -92,7 +93,7 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
 
     // Exceptional step: Admin only, with a reason that is logged
     [HttpPost("batches/{id:guid}/reopen")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [RequirePermission(Permissions.GivingReopen)]
     [ProducesResponseType(typeof(GivingBatchDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -101,7 +102,7 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
 
     // Month-end: the counted money has reached the bank. Closed batches only
     [HttpPost("batches/{id:guid}/bank")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(GivingBatchDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -110,7 +111,7 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
 
     // Exceptional step: Admin only, with a reason that is logged
     [HttpPost("batches/{id:guid}/unbank")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [RequirePermission(Permissions.GivingReopen)]
     [ProducesResponseType(typeof(GivingBatchDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -118,7 +119,7 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
         Ok(await giving.UnbankBatchAsync(id, request, ct));
 
     [HttpDelete("batches/{id:guid}")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -129,14 +130,14 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
     }
 
     [HttpGet("batches/{batchId:guid}/records")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(PagedResult<GivingRecordDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PagedResult<GivingRecordDto>>> ListRecords(Guid batchId, [FromQuery] PagedQuery query, CancellationToken ct) =>
         Ok(await giving.ListRecordsAsync(batchId, query, ct));
 
     [HttpPost("batches/{batchId:guid}/records")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(GivingRecordDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -148,7 +149,7 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
     }
 
     [HttpPut("records/{id:guid}")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(GivingRecordDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -157,7 +158,7 @@ public class GivingController(IGivingService giving, ICurrentUser currentUser) :
 
     // Removes a record from the books (soft delete) and keeps the reason. Open batches only
     [HttpPost("records/{id:guid}/void")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]

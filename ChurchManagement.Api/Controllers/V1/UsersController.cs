@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -11,7 +12,7 @@ namespace ChurchManagement.Api.Controllers.V1;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/users")]
-[Authorize(Policy = Policies.AdminOnly)]
+[RequirePermission(Permissions.UsersManage)]
 [Produces("application/json")]
 public class UsersController(IUserService users, ICurrentUser currentUser) : ControllerBase
 {

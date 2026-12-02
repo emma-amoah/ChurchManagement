@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,7 +19,7 @@ public class GiftClaimsController(IGiftClaimService claims, IStatementImportServ
 
     // What needs the treasurer's attention: pending gifts, batches to close, money counted but not banked.
     [HttpGet("desk")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(TreasurerDeskDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<TreasurerDeskDto>> Desk(CancellationToken ct) => Ok(await desk.GetAsync(ct));
 
@@ -29,7 +30,7 @@ public class GiftClaimsController(IGiftClaimService claims, IStatementImportServ
         Ok(await claims.GetMomoAccountAsync(UserId, ct));
 
     [HttpPut("momo-account")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(MomoAccountDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<MomoAccountDto>> UpdateAccount(UpdateMomoAccountRequest request, CancellationToken ct) =>
@@ -51,7 +52,7 @@ public class GiftClaimsController(IGiftClaimService claims, IStatementImportServ
         Ok(await claims.MineAsync(UserId, query, ct));
 
     [HttpGet("claims")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(PagedResult<GiftClaimDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<GiftClaimDto>>> List([FromQuery] GiftClaimListQuery query, CancellationToken ct) =>
         Ok(await claims.ListAsync(query, ct));
@@ -60,7 +61,7 @@ public class GiftClaimsController(IGiftClaimService claims, IStatementImportServ
 
     // Reads an MTN MoMo statement PDF and suggests which pending gifts it pays. Stores nothing.
     [HttpPost("claims/statement")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [RequestSizeLimit(MaxStatementBytes + 64 * 1024)]
     [ProducesResponseType(typeof(StatementPreviewDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -71,7 +72,7 @@ public class GiftClaimsController(IGiftClaimService claims, IStatementImportServ
     }
 
     [HttpPost("claims/{id:guid}/confirm")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(GiftClaimDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -79,7 +80,7 @@ public class GiftClaimsController(IGiftClaimService claims, IStatementImportServ
         Ok(await claims.ConfirmAsync(id, request, ct));
 
     [HttpPost("claims/{id:guid}/reject")]
-    [Authorize(Policy = Policies.FinanceStaff)]
+    [RequirePermission(Permissions.GivingManage)]
     [ProducesResponseType(typeof(GiftClaimDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]

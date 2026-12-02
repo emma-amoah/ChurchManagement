@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using ChurchManagement.Api.Helpers;
+using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -15,27 +16,27 @@ namespace ChurchManagement.Api.Controllers.V1;
 public class MembersController(IMemberService members) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.MembersView)]
     [ProducesResponseType(typeof(PagedResult<MemberDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<MemberDto>>> List([FromQuery] MemberListQuery query, CancellationToken ct) =>
         Ok(await members.ListAsync(query, ct));
 
     // Short id + name list (max 20) for pickers, e.g. when the Treasurer records giving
     [HttpGet("lookup")]
-    [Authorize(Policy = Policies.DirectoryReaders)]
+    [RequirePermission(Permissions.MembersLookup)]
     [ProducesResponseType(typeof(IReadOnlyList<MemberLookupDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<MemberLookupDto>>> Lookup([FromQuery] string? q, CancellationToken ct) =>
         Ok(await members.LookupAsync(q, ct));
 
     [HttpGet("{id:guid}")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.MembersView)]
     [ProducesResponseType(typeof(MemberDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<MemberDto>> Get(Guid id, CancellationToken ct) =>
         Ok(await members.GetAsync(id, ct));
 
     [HttpPost]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.MembersEdit)]
     [ProducesResponseType(typeof(MemberDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -47,7 +48,7 @@ public class MembersController(IMemberService members) : ControllerBase
 
     // Send the rowVersion you received. A 409 means someone else saved first: reload and retry
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.MembersEdit)]
     [ProducesResponseType(typeof(MemberDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -57,7 +58,7 @@ public class MembersController(IMemberService members) : ControllerBase
 
     // Archives the member (soft delete). Nothing is physically removed
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.MembersEdit)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Archive(Guid id, CancellationToken ct)
@@ -67,7 +68,7 @@ public class MembersController(IMemberService members) : ControllerBase
     }
 
     [HttpPost("{id:guid}/restore")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [RequirePermission(Permissions.MembersAdmin)]
     [ProducesResponseType(typeof(MemberDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -76,7 +77,7 @@ public class MembersController(IMemberService members) : ControllerBase
 
     // Connects a login account to this member record
     [HttpPut("{id:guid}/user-link")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [RequirePermission(Permissions.MembersAdmin)]
     [ProducesResponseType(typeof(MemberDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -84,7 +85,7 @@ public class MembersController(IMemberService members) : ControllerBase
         Ok(await members.LinkUserAsync(id, request.UserId, ct));
 
     [HttpDelete("{id:guid}/user-link")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [RequirePermission(Permissions.MembersAdmin)]
     [ProducesResponseType(typeof(MemberDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<MemberDto>> UnlinkUser(Guid id, CancellationToken ct) =>
@@ -92,7 +93,7 @@ public class MembersController(IMemberService members) : ControllerBase
 
     // Upload a JPEG or PNG (max 2 MB by default). Replaces any existing photo
     [HttpPost("{id:guid}/photo")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.MembersEdit)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(3 * 1024 * 1024)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -106,7 +107,7 @@ public class MembersController(IMemberService members) : ControllerBase
     }
 
     [HttpGet("{id:guid}/photo")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.MembersView)]
     [ProducesResponseType(typeof(FileResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DownloadPhoto(Guid id, CancellationToken ct)
@@ -117,7 +118,7 @@ public class MembersController(IMemberService members) : ControllerBase
     }
 
     [HttpDelete("{id:guid}/photo")]
-    [Authorize(Policy = Policies.PastoralStaff)]
+    [RequirePermission(Permissions.MembersEdit)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeletePhoto(Guid id, CancellationToken ct)

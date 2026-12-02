@@ -43,7 +43,12 @@ public class TokenService(IOptions<JwtOptions> options, TimeProvider time) : ITo
         if (user.TenantId is { } tenantId) claims.Add(new Claim("tid", tenantId.ToString()));
         claims.AddRange(roles.Select(r => new Claim("role", r)));
         // What the account may do (from its church role). Changes reach the token the next time it is refreshed.
-        if (permissions is not null) claims.AddRange(permissions.Select(p => new Claim("perm", p)));
+        // "pv" marks a token that carries abilities, so an account with none is not mistaken for an older token
+        if (permissions is not null)
+        {
+            claims.Add(new Claim("pv", "1"));
+            claims.AddRange(permissions.Select(p => new Claim("perm", p)));
+        }
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.SigningKey));
         var descriptor = new SecurityTokenDescriptor
