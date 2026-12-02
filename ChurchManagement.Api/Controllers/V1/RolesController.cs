@@ -24,7 +24,7 @@ public class RolesController(IChurchRoleService roles) : ControllerBase
     [HttpGet("permissions")]
     [RequirePermission(Permissions.RolesManage, Permissions.UsersManage)]
     [ProducesResponseType(typeof(IReadOnlyList<PermissionDto>), StatusCodes.Status200OK)]
-    public ActionResult<IReadOnlyList<PermissionDto>> Permissions() => Ok(roles.Catalogue());
+    public ActionResult<IReadOnlyList<PermissionDto>> ListPermissions() => Ok(roles.Catalogue());
 
     [HttpPost]
     [RequirePermission(Permissions.RolesManage)]
