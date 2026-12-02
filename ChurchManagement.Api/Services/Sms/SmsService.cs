@@ -1,4 +1,4 @@
-using ChurchManagement.Api.Services.Platform;
+﻿using ChurchManagement.Api.Services.Platform;
 using ChurchManagement.Api.Services.Tenancy;
 using System.Text.RegularExpressions;
 using ChurchManagement.Api.Data;
@@ -30,8 +30,12 @@ public class SmsService(
     IEntitlementService entitlements,
     ISmsAllowanceService allowance,
     ISmsWalletService wallet,
+    INotificationPublisher bell,
     ITenantContext tenant) : ISmsService
 {
+    // A church is warned when its prepaid credit falls to this or below
+    public const int LowCreditWarning = 100;
+
     private static readonly Regex Placeholder = new(@"\{(\w+)\}", RegexOptions.Compiled);
     private static readonly string[] KnownPlaceholders = ["FirstName", "FullName"];
 
@@ -50,7 +54,8 @@ public class SmsService(
             UsedThisMonth = a.UsedThisMonth,
             MonthlyLimit = a.MonthlyLimit,
             RemainingThisMonth = a.Remaining,
-            WalletCredits = a.WalletCredits
+            WalletCredits = a.WalletCredits,
+            LowCreditWarning = LowCreditWarning
         };
     }
 
@@ -146,8 +151,27 @@ public class SmsService(
             throw new ConflictException("Your text credit changed while this was being sent. Please try again.");
         }
         queue.Enqueue(tenant.Require(), broadcast.Id); // the background worker takes it from here
+        await WarnIfCreditLowAsync(allowed.WalletCredits, allowed.FromWallet(needed), ct);
 
         return await GetAsync(broadcast.Id, ct);
+    }
+
+    // Tells the church's administrators once, when a send takes the prepaid credit from above the warning level down to it
+    private async Task WarnIfCreditLowAsync(int before, int taken, CancellationToken ct)
+    {
+        if (taken <= 0) return;
+        var after = before - taken;
+        if (before <= LowCreditWarning || after > LowCreditWarning) return;
+
+        var church = tenant.Require();
+        var admins = await (from ur in db.UserRoles
+                            join r in db.Roles on ur.RoleId equals r.Id
+                            join u in db.Users on ur.UserId equals u.Id
+                            where r.Name == Roles.Admin && u.TenantId == church && u.IsActive
+                            select u.Id).ToListAsync(ct);
+        foreach (var id in admins)
+            await bell.NotifyUserAsync(id, NotificationType.General, "Text credit is running low",
+                $"Your church has {after} text credits left. Ask Overseer to add more so messages keep going out.", "/messages", ct);
     }
 
     public async Task<PagedResult<SmsBroadcastDto>> ListAsync(PagedQuery query, CancellationToken ct)

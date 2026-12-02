@@ -20,6 +20,9 @@ public class SmsStatusDto
 
     // Prepaid credit (message parts) that covers texts beyond the plan's monthly limit
     public int WalletCredits { get; set; }
+
+    // The credit level at or below which the church is warned
+    public int LowCreditWarning { get; set; }
 }
 
 // A church's prepaid text credit and its latest history (newest first)
