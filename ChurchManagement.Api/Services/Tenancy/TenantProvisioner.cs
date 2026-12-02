@@ -31,6 +31,8 @@ public class TenantProvisioner(IServiceScopeFactory scopes, ILogger<TenantProvis
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Use(tenantId);
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
+        await EnsureRolesAsync(db, tenantId, ct);
+
         // Include archived rows so a deleted type is not silently re-created.
         var existing = await db.GivingTypes.IgnoreQueryFilters()
             .Where(t => t.TenantId == tenantId)
@@ -43,6 +45,57 @@ public class TenantProvisioner(IServiceScopeFactory scopes, ILogger<TenantProvis
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Seeded {Count} giving types for church {TenantId}", missing.Count, tenantId);
     }
+
+    // The four roles every church starts with, and the role link of any account that has none yet. Safe to run again:
+    // it never touches a role that exists, so a church's edits to them are kept.
+    private async Task EnsureRolesAsync(AppDbContext db, Guid tenantId, CancellationToken ct)
+    {
+        var have = await db.ChurchRoles.IgnoreQueryFilters()
+            .Where(r => r.TenantId == tenantId && !r.IsDeleted)
+            .Select(r => r.Name).ToListAsync(ct);
+        var added = false;
+        foreach (var name in Roles.All.Where(n => !have.Contains(n)))
+        {
+            db.ChurchRoles.Add(new ChurchRole
+            {
+                TenantId = tenantId,
+                Name = name,
+                IsSystem = true,
+                Description = SystemRoleDescriptions[name],
+                Permissions = Permissions.Join(Permissions.DefaultsFor(name))
+            });
+            added = true;
+        }
+        if (added) await db.SaveChangesAsync(ct);
+
+        // Accounts made before roles became editable: point each at the role of the same name
+        var unlinked = await db.Users.Where(u => u.TenantId == tenantId && u.ChurchRoleId == null).ToListAsync(ct);
+        if (unlinked.Count == 0) return;
+
+        var byName = await db.ChurchRoles.IgnoreQueryFilters()
+            .Where(r => r.TenantId == tenantId && !r.IsDeleted && r.IsSystem)
+            .ToDictionaryAsync(r => r.Name, r => r.Id, ct);
+        var ids = unlinked.Select(u => u.Id).ToList();
+        var names = await (from ur in db.UserRoles
+                           join r in db.Roles on ur.RoleId equals r.Id
+                           where ids.Contains(ur.UserId)
+                           select new { ur.UserId, r.Name }).ToListAsync(ct);
+        foreach (var u in unlinked)
+        {
+            // An account holds one role; if it somehow has several, the most powerful one wins
+            var roleName = Roles.All.FirstOrDefault(n => names.Any(x => x.UserId == u.Id && x.Name == n));
+            if (roleName is not null && byName.TryGetValue(roleName, out var id)) u.ChurchRoleId = id;
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
+    private static readonly Dictionary<string, string> SystemRoleDescriptions = new()
+    {
+        [Roles.Admin] = "Looks after the church's account: people, money, messages and who can do what.",
+        [Roles.Pastor] = "Cares for the congregation: members, attendance, events, announcements and private notes.",
+        [Roles.Treasurer] = "Records and confirms giving and sees the money reports.",
+        [Roles.Member] = "A member of the church with a sign-in. Sees their own giving, events and announcements."
+    };
 
     public async Task AdoptUnassignedDataAsync(Guid defaultTenantId, CancellationToken ct)
     {

@@ -13,6 +13,23 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
         b.HasIndex(u => u.TenantId);
         // null for platform accounts (the SuperAdmin); otherwise a real church
         b.HasOne<Tenant>().WithMany().HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(u => u.ChurchRoleId);
+        b.HasOne<ChurchRole>().WithMany().HasForeignKey(u => u.ChurchRoleId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class ChurchRoleConfiguration : IEntityTypeConfiguration<ChurchRole>
+{
+    public void Configure(EntityTypeBuilder<ChurchRole> b)
+    {
+        b.ToTable("ChurchRoles");
+        b.Property(r => r.Name).IsRequired().HasMaxLength(60);
+        b.Property(r => r.Description).HasMaxLength(200);
+        b.Property(r => r.Permissions).IsRequired().HasMaxLength(1000);
+        b.Property(r => r.RowVersion).IsRowVersion();
+
+        // Two roles in one church cannot share a name
+        b.HasIndex(r => new { r.TenantId, r.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
     }
 }
 

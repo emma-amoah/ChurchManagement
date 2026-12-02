@@ -170,6 +170,9 @@ namespace ChurchManagement.Api.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("ChurchRoleId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
@@ -233,6 +236,8 @@ namespace ChurchManagement.Api.Migrations
                         .HasColumnType("nvarchar(256)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ChurchRoleId");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
@@ -432,6 +437,70 @@ namespace ChurchManagement.Api.Migrations
                     b.HasIndex("TenantId");
 
                     b.ToTable("ChurchProfiles", (string)null);
+                });
+
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.ChurchRole", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Permissions")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("ChurchRoles", (string)null);
                 });
 
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.Gathering", b =>
@@ -2155,6 +2224,11 @@ namespace ChurchManagement.Api.Migrations
 
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.ApplicationUser", b =>
                 {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.ChurchRole", null)
+                        .WithMany()
+                        .HasForeignKey("ChurchRoleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
@@ -2196,6 +2270,15 @@ namespace ChurchManagement.Api.Migrations
                 });
 
             modelBuilder.Entity("ChurchManagement.Api.Models.Entities.ChurchProfile", b =>
+                {
+                    b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChurchManagement.Api.Models.Entities.ChurchRole", b =>
                 {
                     b.HasOne("ChurchManagement.Api.Models.Entities.Tenant", null)
                         .WithMany()

@@ -204,7 +204,11 @@ public class PlatformService(
             FullName = fullName ?? tenant.ContactName ?? "Church Administrator",
             IsActive = true,
             CreatedAt = Now,
-            TenantId = tenant.Id
+            TenantId = tenant.Id,
+            // The church's roles were set up just before (ProvisionAsync); there is no church in use here, so look it up by church id
+            ChurchRoleId = await db.ChurchRoles.IgnoreQueryFilters()
+                .Where(r => r.TenantId == tenant.Id && r.IsSystem && r.Name == Roles.Admin && !r.IsDeleted)
+                .Select(r => (Guid?)r.Id).FirstOrDefaultAsync(ct)
         };
 
         // Long random value that meets the password rules; it is never shown or stored anywhere else
