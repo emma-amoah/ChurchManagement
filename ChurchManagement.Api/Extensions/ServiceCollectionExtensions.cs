@@ -11,6 +11,7 @@ using ChurchManagement.Api.Middleware;
 using ChurchManagement.Api.Services;
 using ChurchManagement.Api.Services.Email;
 using ChurchManagement.Api.Services.Push;
+using ChurchManagement.Api.Services.Payments;
 using ChurchManagement.Api.Services.Sms;
 using ChurchManagement.Api.Services.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -36,6 +37,7 @@ public static class ServiceCollectionExtensions
         services.AddOptions<PushOptions>().Bind(config.GetSection(PushOptions.SectionName));
         services.AddOptions<BrevoOptions>().Bind(config.GetSection(BrevoOptions.SectionName));
         services.AddOptions<SmsOptions>().Bind(config.GetSection(SmsOptions.SectionName));
+        services.AddOptions<PaystackOptions>().Bind(config.GetSection(PaystackOptions.SectionName));
         services.AddOptions<StorageOptions>().Bind(config.GetSection(StorageOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
         return services;
     }
@@ -170,6 +172,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISmsQueue, SmsQueue>();
         services.AddScoped<ISmsAllowanceService, SmsAllowanceService>();
         services.AddScoped<ISmsWalletService, SmsWalletService>();
+        services.AddHttpClient<IPaystackClient, PaystackClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
+        services.AddScoped<ISmsPurchaseService, SmsPurchaseService>();
         services.AddScoped<ISmsService, SmsService>();
         services.AddScoped<SmsBroadcastProcessor>();
         services.AddHostedService<SmsDispatcher>();

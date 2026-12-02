@@ -55,3 +55,19 @@ public class SmsCreditEntryConfiguration : IEntityTypeConfiguration<SmsCreditEnt
         b.HasIndex(e => new { e.TenantId, e.Reference }).IsUnique().HasFilter("[Reference] IS NOT NULL AND [IsDeleted] = 0");
     }
 }
+
+public class SmsPurchaseConfiguration : IEntityTypeConfiguration<SmsPurchase>
+{
+    public void Configure(EntityTypeBuilder<SmsPurchase> b)
+    {
+        b.ToTable("SmsPurchases");
+        b.Property(x => x.Reference).IsRequired().HasMaxLength(100);
+        b.Property(x => x.PackId).IsRequired().HasMaxLength(20);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.RowVersion).IsRowVersion();
+
+        b.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        // Paystack's payment is matched back to the purchase by this reference
+        b.HasIndex(x => x.Reference).IsUnique().HasFilter("[IsDeleted] = 0");
+    }
+}

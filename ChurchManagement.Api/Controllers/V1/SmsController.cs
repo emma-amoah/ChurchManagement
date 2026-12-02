@@ -14,12 +14,31 @@ namespace ChurchManagement.Api.Controllers.V1;
 [Route("api/v{version:apiVersion}/sms")]
 [Produces("application/json")]
 [RequirePermission(Permissions.SmsSend)]
-public class SmsController(ISmsService sms, ISmsWalletService wallet) : ControllerBase
+public class SmsController(ISmsService sms, ISmsWalletService wallet, ISmsPurchaseService purchases) : ControllerBase
 {
     // Prepaid text credit left and what happened to it lately
     [HttpGet("credit")]
     [ProducesResponseType(typeof(SmsWalletDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<SmsWalletDto>> Credit(CancellationToken ct) => Ok(await wallet.GetAsync(ct));
+
+    // The credit packs on sale and whether buying online is switched on
+    [HttpGet("packs")]
+    [ProducesResponseType(typeof(SmsPacksDto), StatusCodes.Status200OK)]
+    public ActionResult<SmsPacksDto> Packs() => Ok(purchases.GetPacks());
+
+    // Starts paying for a pack; send the person to the returned payment page
+    [HttpPost("purchases")]
+    [ProducesResponseType(typeof(SmsPurchaseStartedDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<SmsPurchaseStartedDto>> StartPurchase(StartSmsPurchaseRequest request, CancellationToken ct) =>
+        Ok(await purchases.StartAsync(request.PackId, ct));
+
+    // Called when the person comes back from the payment page: checks with Paystack and adds the credit if it was paid
+    [HttpPost("purchases/{reference}/verify")]
+    [ProducesResponseType(typeof(SmsPurchaseResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<SmsPurchaseResultDto>> VerifyPurchase(string reference, CancellationToken ct) =>
+        Ok(await purchases.VerifyAsync(reference, ct));
 
     // Is texting set up? The front end shows a warning when it is not
     [HttpGet("status")]
