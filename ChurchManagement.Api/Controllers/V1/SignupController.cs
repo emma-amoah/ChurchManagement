@@ -24,6 +24,7 @@ public class SignupController(ISignupService signup) : ControllerBase
 
     // The plans on offer, for the comparison on the sign-up page and in Settings
     [HttpGet("plans")]
+    [EnableRateLimiting("public-read")]   // its own allowance: looking at prices must not use up the sign-in attempts
     [ProducesResponseType(typeof(IReadOnlyList<PublicPlanDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<PublicPlanDto>>> Plans(CancellationToken ct) => Ok(await signup.ListPlansAsync(ct));
 
