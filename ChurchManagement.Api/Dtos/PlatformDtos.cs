@@ -74,12 +74,17 @@ public class TenantListItemDto
     public string? ContactName { get; set; }
     public string? ContactEmail { get; set; }
     public bool IsDefault { get; set; }
-    public DateTime CreatedAt { get; set; }
+    public DateTime CreatedAt { get; set; }   // when the church joined Overseer
+    public DateOnly? FoundedOn { get; set; }
+    public string? Region { get; set; }
+    public string? Town { get; set; }
 }
 
 public class TenantDto : TenantListItemDto
 {
     public Guid PlanId { get; set; }
+    public string? Area { get; set; }
+    public string? MemberIdPrefix { get; set; }
     public string? ContactPhone { get; set; }
     public string? Notes { get; set; }
     public string? SuspendedReason { get; set; }
@@ -123,6 +128,12 @@ public class CreateTenantRequest
     [StringLength(30)] public string? ContactPhone { get; set; }
     [StringLength(1000)] public string? Notes { get; set; }
 
+    public DateOnly? FoundedOn { get; set; }
+    [StringLength(40)] public string? Region { get; set; }
+    [StringLength(80)] public string? Town { get; set; }
+    [StringLength(120)] public string? Area { get; set; }
+    [StringLength(4)] public string? MemberIdPrefix { get; set; }
+
     [Required] public Guid PlanId { get; set; }
     [AllowedValues("Monthly", "Yearly")] public string BillingCycle { get; set; } = "Monthly";
 
@@ -143,6 +154,29 @@ public class UpdateTenantRequest
     [EmailAddress, StringLength(256)] public string? ContactEmail { get; set; }
     [StringLength(30)] public string? ContactPhone { get; set; }
     [StringLength(1000)] public string? Notes { get; set; }
+
+    public DateOnly? FoundedOn { get; set; }
+    [StringLength(40)] public string? Region { get; set; }
+    [StringLength(80)] public string? Town { get; set; }
+    [StringLength(120)] public string? Area { get; set; }
+}
+
+// A church's own view of where it is and when it was founded
+public class ChurchDetailsDto
+{
+    public DateOnly? FoundedOn { get; set; }
+    public string? Region { get; set; }
+    public string? Town { get; set; }
+    public string? Area { get; set; }
+    public string? MemberIdPrefix { get; set; }
+}
+
+public class UpdateChurchDetailsRequest
+{
+    [Required] public DateOnly? FoundedOn { get; set; }
+    [Required, StringLength(40)] public string Region { get; set; } = string.Empty;
+    [Required, StringLength(80)] public string Town { get; set; } = string.Empty;
+    [StringLength(120)] public string? Area { get; set; }
 }
 
 public class SetSmsSenderRequest

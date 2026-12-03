@@ -39,6 +39,10 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.Property(t => t.ContactPhone).HasMaxLength(30);
         b.Property(t => t.Notes).HasMaxLength(1000);
         b.Property(t => t.SuspendedReason).HasMaxLength(300);
+        b.Property(t => t.Region).HasMaxLength(40);
+        b.Property(t => t.Town).HasMaxLength(80);
+        b.Property(t => t.Area).HasMaxLength(120);
+        b.Property(t => t.MemberIdPrefix).HasMaxLength(4);
         b.Property(t => t.SmsSenderId).HasMaxLength(11);
         b.Property(t => t.BillingCycle).HasConversion<string>().HasMaxLength(10);
         b.Property(t => t.Status).HasConversion<string>().HasMaxLength(15);

@@ -54,6 +54,7 @@ public class MemberService(
             var t = query.Search.Trim();
             members = members.Where(m =>
                 m.FirstName.Contains(t) || m.LastName.Contains(t) ||
+                (m.MemberNumber != null && m.MemberNumber.Contains(t)) ||
                 (m.OtherNames != null && m.OtherNames.Contains(t)) ||
                 (m.Phone != null && m.Phone.Contains(t)) ||
                 (m.Email != null && m.Email.Contains(t)));
@@ -92,7 +93,7 @@ public class MemberService(
         if (!string.IsNullOrWhiteSpace(search))
         {
             var t = search.Trim();
-            q = q.Where(m => m.FirstName.Contains(t) || m.LastName.Contains(t));
+            q = q.Where(m => m.FirstName.Contains(t) || m.LastName.Contains(t) || (m.MemberNumber != null && m.MemberNumber.Contains(t)));
         }
 
         var rows = await q.OrderBy(m => m.LastName).ThenBy(m => m.FirstName).Take(20).ToListAsync(ct);
@@ -104,7 +105,9 @@ public class MemberService(
         await entitlements.RequireMemberRoomAsync(ct);
         await ValidateAsync(r, null, ct);
 
-        var m = new Member();
+        var churchId = tenant.Require();
+        var prefix = await MemberNumbers.PrefixAsync(db, churchId, ct);
+        var m = new Member { MemberNumber = await MemberNumbers.NextAsync(db, churchId, prefix, ct) };
         Apply(m, r);
         db.Members.Add(m);
         await db.SaveChangesAsync(ct);
@@ -312,6 +315,7 @@ public class MemberService(
     private static MemberDto ToDto(Member m, IReadOnlyDictionary<Guid, string> names) => new()
     {
         Id = m.Id,
+        MemberNumber = m.MemberNumber,
         FirstName = m.FirstName,
         OtherNames = m.OtherNames,
         LastName = m.LastName,

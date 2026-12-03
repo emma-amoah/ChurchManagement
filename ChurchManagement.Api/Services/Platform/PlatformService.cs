@@ -134,7 +134,8 @@ public class PlatformService(
         if (!string.IsNullOrWhiteSpace(q.Search))
         {
             var term = q.Search.Trim();
-            tenants = tenants.Where(t => t.Name.Contains(term) || t.Code.Contains(term) || (t.ContactEmail != null && t.ContactEmail.Contains(term)));
+            tenants = tenants.Where(t => t.Name.Contains(term) || t.Code.Contains(term) ||
+                                         (t.Town != null && t.Town.Contains(term)) || (t.Region != null && t.Region.Contains(term)) || (t.ContactEmail != null && t.ContactEmail.Contains(term)));
         }
 
         // The status people see depends on today's date, so it is worked out in memory.
@@ -181,8 +182,10 @@ public class PlatformService(
             Status = r.TrialDays > 0 ? TenantStatus.Trial : TenantStatus.Active,
             TrialEndsAt = r.TrialDays > 0 ? now.AddDays(r.TrialDays) : null,
             // Without a trial and without a payment there is nothing paid for yet: it starts already due
-            CurrentPeriodEnd = r.TrialDays > 0 ? null : now
+            CurrentPeriodEnd = r.TrialDays > 0 ? null : now,
+            MemberIdPrefix = ChurchDetailRules.Prefix(r.MemberIdPrefix, r.Name.Trim())
         };
+        ChurchDetailRules.Apply(tenant, r.FoundedOn, r.Region, r.Town, r.Area, required: false, DateOnly.FromDateTime(now));
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync(ct);
 
@@ -231,6 +234,7 @@ public class PlatformService(
         t.ContactEmail = Clean(r.ContactEmail);
         t.ContactPhone = Clean(r.ContactPhone);
         t.Notes = Clean(r.Notes);
+        ChurchDetailRules.Apply(t, r.FoundedOn, r.Region, r.Town, r.Area, required: false, DateOnly.FromDateTime(Now));
         await db.SaveChangesAsync(ct);
         entitlements.Invalidate();
         return await LoadDtoAsync(id, ct);
@@ -368,6 +372,7 @@ public class PlatformService(
             BillingCycle = item.BillingCycle, Status = item.Status, EffectiveStatus = item.EffectiveStatus,
             CurrentPeriodEnd = item.CurrentPeriodEnd, TrialEndsAt = item.TrialEndsAt, ContactName = item.ContactName,
             ContactEmail = item.ContactEmail, IsDefault = item.IsDefault, CreatedAt = item.CreatedAt,
+            FoundedOn = item.FoundedOn, Region = item.Region, Town = item.Town, Area = t.Area, MemberIdPrefix = t.MemberIdPrefix,
             PlanId = t.PlanId, ContactPhone = t.ContactPhone, Notes = t.Notes, SuspendedReason = t.SuspendedReason,
             SmsSenderId = t.SmsSenderId, SmsSenderApproved = t.SmsSenderApproved,
             PlanAllowsCustomSenderId = t.Plan.AllowCustomSenderId, PlanMonthlySmsLimit = t.Plan.MonthlySmsLimit,
@@ -394,7 +399,8 @@ public class PlatformService(
         Id = t.Id, Name = t.Name, Code = t.Code, PlanCode = t.Plan.Code, PlanName = t.Plan.Name,
         BillingCycle = t.BillingCycle.ToString(), Status = t.Status.ToString(), EffectiveStatus = effective,
         CurrentPeriodEnd = t.CurrentPeriodEnd, TrialEndsAt = t.TrialEndsAt, ContactName = t.ContactName,
-        ContactEmail = t.ContactEmail, IsDefault = t.IsDefault, CreatedAt = t.CreatedAt
+        ContactEmail = t.ContactEmail, IsDefault = t.IsDefault, CreatedAt = t.CreatedAt,
+        FoundedOn = t.FoundedOn, Region = t.Region, Town = t.Town
     };
 
     private static PlanDto ToDto(Plan p, int churches) => new()

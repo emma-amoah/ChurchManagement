@@ -45,6 +45,15 @@ public class Tenant : BaseEntity
     public string? ContactPhone { get; set; }
     public string? Notes { get; set; }
 
+    // Where the church is and when it was founded. Required at self sign-up; older churches fill them in later.
+    public DateOnly? FoundedOn { get; set; }
+    public string? Region { get; set; }
+    public string? Town { get; set; }
+    public string? Area { get; set; }
+
+    // The initials that start this church's membership numbers. Set once.
+    public string? MemberIdPrefix { get; set; }
+
     public Guid PlanId { get; set; }
     public Plan Plan { get; set; } = null!;
     public BillingCycle BillingCycle { get; set; } = BillingCycle.Monthly;

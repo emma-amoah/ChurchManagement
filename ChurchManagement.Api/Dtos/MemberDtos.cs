@@ -7,6 +7,7 @@ namespace ChurchManagement.Api.Dtos;
 public class MemberDto
 {
     public Guid Id { get; set; }
+    public string? MemberNumber { get; set; }
     public string FirstName { get; set; } = string.Empty;
     public string? OtherNames { get; set; }
     public string LastName { get; set; } = string.Empty;

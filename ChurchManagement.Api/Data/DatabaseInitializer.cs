@@ -1,3 +1,4 @@
+using ChurchManagement.Api.Services;
 using ChurchManagement.Api.Services.Platform;
 using ChurchManagement.Api.Services.Tenancy;
 using ChurchManagement.Api.Helpers;
@@ -62,6 +63,13 @@ public class DatabaseInitializer(
         // Every church gets its starting data (giving types)
         foreach (var id in await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(ct))
             await provisioner.ProvisionAsync(id, ct);
+
+        // Members from before membership numbers get theirs (nothing to do after the first time)
+        foreach (var id in await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(ct))
+        {
+            var numbered = await MemberNumbers.BackfillAsync(db, id, ct);
+            if (numbered > 0) logger.LogInformation("Gave {Count} member(s) a membership number in church {TenantId}", numbered, id);
+        }
     }
 
     public Task StopAsync(CancellationToken ct) => Task.CompletedTask;
