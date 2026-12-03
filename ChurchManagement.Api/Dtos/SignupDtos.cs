@@ -23,6 +23,14 @@ public class SignUpRequest
     [Required, StringLength(100, MinimumLength = 10)]
     public string Password { get; set; } = string.Empty;
 
+    [Required] public DateOnly? DateFounded { get; set; }
+    [Required, StringLength(40)] public string Region { get; set; } = string.Empty;
+    [Required, StringLength(80)] public string Town { get; set; } = string.Empty;
+    [StringLength(120)] public string? Area { get; set; }
+
+    // Initials for membership numbers, 2 to 4 letters. Taken from the church name when left empty.
+    [StringLength(4)] public string? MemberIdPrefix { get; set; }
+
     // Must be true: agreement to the Terms of Service and Privacy Policy
     public bool AcceptTerms { get; set; }
 }

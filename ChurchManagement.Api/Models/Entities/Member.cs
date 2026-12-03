@@ -4,6 +4,9 @@ public class Member : BaseEntity, ITenantOwned
 {
     public Guid TenantId { get; set; }
 
+    // "CT 6784577". Given when the member is added and never changed.
+    public string? MemberNumber { get; set; }
+
     public string FirstName { get; set; } = string.Empty;
     public string? OtherNames { get; set; }
     public string LastName { get; set; } = string.Empty;

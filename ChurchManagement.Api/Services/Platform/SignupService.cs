@@ -81,8 +81,11 @@ public class SignupService(
             ContactPhone = string.IsNullOrWhiteSpace(r.Phone) ? null : r.Phone.Trim(),
             PlanId = plan.Id,
             BillingCycle = BillingCycle.Monthly,
-            Status = TenantStatus.Unverified
+            Status = TenantStatus.Unverified,
+            MemberIdPrefix = ChurchDetailRules.Prefix(r.MemberIdPrefix, name)
         };
+        // Checked before anything is saved
+        ChurchDetailRules.Apply(tenant, r.DateFounded, r.Region, r.Town, r.Area, required: true, DateOnly.FromDateTime(Now));
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync(ct);
         await provisioner.ProvisionAsync(tenant.Id, ct);

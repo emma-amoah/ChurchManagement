@@ -24,6 +24,9 @@ public class MemberConfiguration : IEntityTypeConfiguration<Member>
     public void Configure(EntityTypeBuilder<Member> b)
     {
         b.ToTable("Members");
+        b.Property(m => m.MemberNumber).HasMaxLength(12);
+        // Unique within a church, archived members included
+        b.HasIndex(m => new { m.TenantId, m.MemberNumber }).IsUnique().HasFilter("[MemberNumber] IS NOT NULL");
         b.Property(m => m.FirstName).IsRequired().HasMaxLength(80);
         b.Property(m => m.OtherNames).HasMaxLength(80);
         b.Property(m => m.LastName).IsRequired().HasMaxLength(80);

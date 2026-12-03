@@ -1032,6 +1032,10 @@ namespace ChurchManagement.Api.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<string>("MemberNumber")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
                     b.Property<string>("MembershipStatus")
                         .IsRequired()
                         .HasMaxLength(15)
@@ -1090,6 +1094,10 @@ namespace ChurchManagement.Api.Migrations
                     b.HasIndex("TenantId", "Email")
                         .IsUnique()
                         .HasFilter("[Email] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.HasIndex("TenantId", "MemberNumber")
+                        .IsUnique()
+                        .HasFilter("[MemberNumber] IS NOT NULL");
 
                     b.ToTable("Members", (string)null);
                 });
@@ -1898,6 +1906,10 @@ namespace ChurchManagement.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Area")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
                     b.Property<string>("BillingCycle")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -1935,11 +1947,18 @@ namespace ChurchManagement.Api.Migrations
                     b.Property<Guid?>("DeletedBy")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateOnly?>("FoundedOn")
+                        .HasColumnType("date");
+
                     b.Property<bool>("IsDefault")
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<string>("MemberIdPrefix")
+                        .HasMaxLength(4)
+                        .HasColumnType("nvarchar(4)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1952,6 +1971,10 @@ namespace ChurchManagement.Api.Migrations
 
                     b.Property<Guid>("PlanId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -1977,6 +2000,10 @@ namespace ChurchManagement.Api.Migrations
                     b.Property<string>("SuspendedReason")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Town")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
 
                     b.Property<DateTime?>("TrialEndsAt")
                         .HasColumnType("datetime2");
