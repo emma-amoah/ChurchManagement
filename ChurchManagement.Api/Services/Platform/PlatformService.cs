@@ -18,6 +18,7 @@ public interface IPlatformService
     Task<IReadOnlyList<PlanDto>> ListPlansAsync(CancellationToken ct);
     Task<PlanDto> CreatePlanAsync(PlanRequest request, CancellationToken ct);
     Task<PlanDto> UpdatePlanAsync(Guid id, PlanRequest request, CancellationToken ct);
+    Task DeletePlanAsync(Guid id, CancellationToken ct);
 
     Task<PagedResult<TenantListItemDto>> ListTenantsAsync(TenantListQuery query, CancellationToken ct);
     Task<TenantDto> GetTenantAsync(Guid id, CancellationToken ct);
@@ -38,6 +39,7 @@ public class PlatformService(
     UserManager<ApplicationUser> userManager,
     IAuthService auth,
     IOptions<SmsOptions> smsOptions,
+    IPlanRequestService planRequests,
     TimeProvider time) : IPlatformService
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
@@ -108,6 +110,23 @@ public class PlatformService(
         await db.SaveChangesAsync(ct);
         entitlements.Invalidate(); // churches on this plan see the change within seconds
         return ToDto(plan, await db.Tenants.CountAsync(t => t.PlanId == id, ct));
+    }
+
+    public async Task DeletePlanAsync(Guid id, CancellationToken ct)
+    {
+        var plan = await db.Plans.FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw new NotFoundException("Plan not found.");
+        if (plan.Code == SignupRules.TrialPlanCode)
+            throw new ConflictException("Sign-up uses the free trial plan, so it cannot be deleted.");
+
+        var churches = await db.Tenants.CountAsync(t => t.PlanId == id, ct);
+        if (churches > 0)
+            throw new ConflictException($"{churches} {(churches == 1 ? "church is" : "churches are")} on the {plan.Name} plan. Move them to another plan first.");
+        if (await db.PlanChangeRequests.AnyAsync(r => r.PlanId == id && r.Status == PlanRequestStatus.Pending, ct))
+            throw new ConflictException($"A church is waiting to move to the {plan.Name} plan. Approve or decline that request first.");
+
+        db.Plans.Remove(plan); // soft delete: its code becomes free again
+        await db.SaveChangesAsync(ct);
+        entitlements.Invalidate();
     }
 
     private static void Apply(Plan p, PlanRequest r)
@@ -248,6 +267,7 @@ public class PlatformService(
         t.BillingCycle = Enum.Parse<BillingCycle>(r.BillingCycle);
         await db.SaveChangesAsync(ct);
         entitlements.Invalidate();
+        await planRequests.SettleAsync(id, plan.Id, ct);
         return await LoadDtoAsync(id, ct);
     }
 

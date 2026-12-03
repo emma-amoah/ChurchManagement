@@ -22,7 +22,7 @@ public static class PlatformSeeder
     // Starting plans, then the plans offered by church size (prices there are a starting point: change them in the back office).
     private static async Task SeedPlansAsync(AppDbContext db, ILogger logger, CancellationToken ct)
     {
-        if (!await db.Plans.AnyAsync(ct))
+        if (!await db.Plans.IgnoreQueryFilters().AnyAsync(ct))
         {
             db.Plans.AddRange(
             new Plan { Code = "basic", Name = "Basic", Description = "Everything a church needs to run day to day.", MaxMembers = 300, MaxUsers = 5, AllowMessaging = true, AllowCustomBranding = false, AllowCustomSenderId = false, MonthlySmsLimit = 100, SortOrder = 1 },
@@ -52,7 +52,9 @@ public static class PlatformSeeder
     {
         if (await db.Tenants.AnyAsync(t => t.IsDefault, ct)) return;
 
-        var premium = await db.Plans.FirstAsync(p => p.Code == "premium", ct);
+        // Premium may have been deleted in the back office: then the most complete plan there is
+        var premium = await db.Plans.FirstOrDefaultAsync(p => p.Code == "premium", ct)
+                      ?? await db.Plans.OrderByDescending(p => p.SortOrder).FirstAsync(ct);
         var profile = await db.ChurchProfiles.IgnoreQueryFilters().AsNoTracking().OrderBy(p => p.CreatedAt).FirstOrDefaultAsync(ct);
         db.Tenants.Add(new Tenant
         {

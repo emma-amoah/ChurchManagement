@@ -27,13 +27,20 @@ public interface INotificationPublisher
     Task NotifyEveryoneAsync(NotificationType type, string title, string body, string? link, Guid? exceptUserId, CancellationToken ct);
 }
 
+// Used by platform work (the back office), where no church is in use: the church is named, not taken from the request.
+public interface IChurchNotifier
+{
+    // The church's active administrators, plus one more account (usually whoever asked). Best effort: never throws.
+    Task NotifyChurchAdminsAsync(Guid churchId, Guid? alsoUserId, NotificationType type, string title, string body, string? link, CancellationToken ct);
+}
+
 public class NotificationService(
     AppDbContext db,
     ICurrentUser currentUser,
     TimeProvider time,
     ITenantContext tenant,
     IPushQueue push,
-    ILogger<NotificationService> logger) : INotificationService, INotificationPublisher
+    ILogger<NotificationService> logger) : INotificationService, INotificationPublisher, IChurchNotifier
 {
     private Guid Me => currentUser.UserId ?? throw new UnauthorizedAccessException();
 
@@ -117,6 +124,33 @@ public class NotificationService(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Could not save notifications for everyone");
+        }
+    }
+
+    public async Task NotifyChurchAdminsAsync(Guid churchId, Guid? alsoUserId, NotificationType type, string title, string body, string? link, CancellationToken ct)
+    {
+        try
+        {
+            var users = await db.Users.AsNoTracking()
+                .Where(u => u.TenantId == churchId && u.IsActive &&
+                            (u.Id == alsoUserId || db.UserRoles.Any(ur => ur.UserId == u.Id &&
+                                db.Roles.Any(r => r.Id == ur.RoleId && r.Name == Roles.Admin))))
+                .Select(u => u.Id)
+                .ToListAsync(ct);
+            if (users.Count == 0) return;
+
+            foreach (var id in users)
+            {
+                var notice = Build(id, type, title, body, link);
+                notice.TenantId = churchId;
+                db.Notifications.Add(notice);
+            }
+            await db.SaveChangesAsync(ct);
+            push.Enqueue(new PushJob(churchId, users, Clip(title, 60), Clip(body, 120), link, type.ToString()));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not save notifications for church {ChurchId}", churchId);
         }
     }
 

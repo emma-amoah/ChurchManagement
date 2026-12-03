@@ -49,12 +49,7 @@ public class SignupService(
     public async Task<IReadOnlyList<PublicPlanDto>> ListPlansAsync(CancellationToken ct)
     {
         var plans = await db.Plans.AsNoTracking().OrderBy(p => p.SortOrder).ThenBy(p => p.MonthlyPrice).ToListAsync(ct);
-        return plans.Where(SignupRules.IsForSale).Select(p => new PublicPlanDto
-        {
-            Code = p.Code, Name = p.Name, Description = p.Description, MonthlyPrice = p.MonthlyPrice, Currency = p.Currency,
-            MaxMembers = p.MaxMembers, MaxUsers = p.MaxUsers, AllowMessaging = p.AllowMessaging,
-            AllowCustomBranding = p.AllowCustomBranding, AllowCustomSenderId = p.AllowCustomSenderId, MonthlySmsLimit = p.MonthlySmsLimit
-        }).ToList();
+        return plans.Where(SignupRules.IsForSale).Select(PublicPlanDto.From).ToList();
     }
 
     public async Task<SignUpResponse> SignUpAsync(SignUpRequest r, CancellationToken ct)

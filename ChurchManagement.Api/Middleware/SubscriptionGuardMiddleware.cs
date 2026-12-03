@@ -29,7 +29,9 @@ public class SubscriptionGuardMiddleware(RequestDelegate next)
     private static bool IsWrite(string method) =>
         !(HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method));
 
-    // Signing out, changing a password and refreshing a session must keep working
+    // Signing out, changing a password and refreshing a session must keep working,
+    // and so must asking for another plan (often the way out of an ended subscription).
+    // StartsWithSegments matches whole segments, so "/api/v1/plan" does not cover "/api/v1/platform".
     private static bool IsExempt(PathString path) =>
-        path.StartsWithSegments("/api/v1/auth");
+        path.StartsWithSegments("/api/v1/auth") || path.StartsWithSegments("/api/v1/plan");
 }

@@ -10,7 +10,7 @@ public enum MinistryKind { Ministry, SpecialGroup }
 public enum GatheringType { SundayService, Midweek, Prayer, Youth, Special }
 public enum GivingBatchStatus { Open, Closed }
 public enum GiftClaimStatus { Pending, Confirmed, Rejected }
-public enum NotificationType { General, GiftConfirmed, GiftRejected, Announcement, Group }
+public enum NotificationType { General, GiftConfirmed, GiftRejected, Announcement, Group, Plan }
 public enum PaymentMethod { Cash, MobileMoney, Cheque, BankTransfer, Card }
 public enum SmsBroadcastStatus { Queued, Sending, Completed }
 public enum SmsRecipientStatus { Pending, Sent, Failed }

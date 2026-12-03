@@ -1,3 +1,4 @@
+using ChurchManagement.Api.Models.Entities;
 using System.ComponentModel.DataAnnotations;
 
 namespace ChurchManagement.Api.Dtos;
@@ -90,4 +91,11 @@ public class PublicPlanDto
     public bool AllowCustomBranding { get; set; }
     public bool AllowCustomSenderId { get; set; }
     public int? MonthlySmsLimit { get; set; }
+
+    public static PublicPlanDto From(Plan p) => new()
+    {
+        Code = p.Code, Name = p.Name, Description = p.Description, MonthlyPrice = p.MonthlyPrice, Currency = p.Currency,
+        MaxMembers = p.MaxMembers, MaxUsers = p.MaxUsers, AllowMessaging = p.AllowMessaging,
+        AllowCustomBranding = p.AllowCustomBranding, AllowCustomSenderId = p.AllowCustomSenderId, MonthlySmsLimit = p.MonthlySmsLimit
+    };
 }
