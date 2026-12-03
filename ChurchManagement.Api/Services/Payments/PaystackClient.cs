@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -9,10 +10,15 @@ using Microsoft.Extensions.Options;
 
 namespace ChurchManagement.Api.Services.Payments;
 
-// What Paystack says about one payment
-public record PaystackCharge(string Status, int AmountPesewas, string Currency, string Reference)
+// What Paystack says about one payment. AmountPesewas is what the customer paid. RequestedPesewas is what we asked for:
+// the two differ when the Paystack account is set to pass its fee on to the customer.
+public record PaystackCharge(string Status, int AmountPesewas, string Currency, string Reference, int? RequestedPesewas = null)
 {
     public bool Succeeded => string.Equals(Status, "success", StringComparison.OrdinalIgnoreCase);
+
+    // Paid for exactly what we asked (a fee on top is fine), never less
+    public bool Covers(int expectedPesewas) =>
+        (RequestedPesewas ?? AmountPesewas) == expectedPesewas && AmountPesewas >= expectedPesewas;
 }
 
 public interface IPaystackClient
@@ -40,23 +46,45 @@ public class PaystackClient(HttpClient http, IOptions<PaystackOptions> options) 
             callback_url = string.IsNullOrWhiteSpace(callbackUrl) ? null : callbackUrl
         });
 
-        using var response = await http.SendAsync(request, ct);
-        var body = await response.Content.ReadFromJsonAsync<InitializeReply>(ct);
-        if (!response.IsSuccessStatusCode || body?.Data?.AuthorizationUrl is not { Length: > 0 } url)
-            throw new HttpRequestException($"Paystack did not start the payment (HTTP {(int)response.StatusCode}): {body?.Message}");
+        var (status, body) = await SendAsync<InitializeReply>(request, ct);
+        if (!IsSuccess(status) || body?.Data?.AuthorizationUrl is not { Length: > 0 } url)
+            throw new HttpRequestException($"Paystack did not start the payment (HTTP {(int)status}): {body?.Message}");
         return url;
     }
 
     public async Task<PaystackCharge?> VerifyAsync(string reference, CancellationToken ct)
     {
         using var request = Build(HttpMethod.Get, $"/transaction/verify/{Uri.EscapeDataString(reference)}");
-        using var response = await http.SendAsync(request, ct);
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
-        var body = await response.Content.ReadFromJsonAsync<VerifyReply>(ct);
-        if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"Paystack could not check the payment (HTTP {(int)response.StatusCode}): {body?.Message}");
-        return body?.Data is { } d ? new PaystackCharge(d.Status ?? "", d.Amount, d.Currency ?? "", d.Reference ?? reference) : null;
+        var (status, body) = await SendAsync<VerifyReply>(request, ct);
+        if (status == HttpStatusCode.NotFound) return null;
+        if (!IsSuccess(status))
+            throw new HttpRequestException($"Paystack could not check the payment (HTTP {(int)status}): {body?.Message}");
+        return body?.Data is { } d
+            ? new PaystackCharge(d.Status ?? "", d.Amount, d.Currency ?? "", d.Reference ?? reference, d.RequestedAmount)
+            : null;
     }
+
+    // Every way of not getting an answer (no network, too slow, a reply that is not JSON) comes out as HttpRequestException,
+    // so the caller handles them all the same way
+    private async Task<(HttpStatusCode Status, T? Body)> SendAsync<T>(HttpRequestMessage request, CancellationToken ct) where T : class
+    {
+        try
+        {
+            using var response = await http.SendAsync(request, ct);
+            if (response.StatusCode == HttpStatusCode.NotFound) return (response.StatusCode, null);
+            return (response.StatusCode, await response.Content.ReadFromJsonAsync<T>(ct));
+        }
+        catch (OperationCanceledException e) when (!ct.IsCancellationRequested)
+        {
+            throw new HttpRequestException("Paystack took too long to answer.", e);
+        }
+        catch (Exception e) when (e is JsonException or NotSupportedException)
+        {
+            throw new HttpRequestException("Paystack sent a reply that could not be read.", e);
+        }
+    }
+
+    private static bool IsSuccess(HttpStatusCode status) => (int)status is >= 200 and < 300;
 
     private HttpRequestMessage Build(HttpMethod method, string path)
     {
@@ -86,6 +114,7 @@ public class PaystackClient(HttpClient http, IOptions<PaystackOptions> options) 
     {
         [JsonPropertyName("status")] public string? Status { get; set; }
         [JsonPropertyName("amount")] public int Amount { get; set; }
+        [JsonPropertyName("requested_amount")] public int? RequestedAmount { get; set; }
         [JsonPropertyName("currency")] public string? Currency { get; set; }
         [JsonPropertyName("reference")] public string? Reference { get; set; }
     }
@@ -122,7 +151,10 @@ public static class PaystackWebhook
                 data.GetProperty("status").GetString() ?? "",
                 data.GetProperty("amount").GetInt32(),
                 data.GetProperty("currency").GetString() ?? "",
-                data.GetProperty("reference").GetString() ?? "");
+                data.GetProperty("reference").GetString() ?? "",
+                data.TryGetProperty("requested_amount", out var requested) && requested.ValueKind == JsonValueKind.Number
+                    ? requested.GetInt32()
+                    : null);
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

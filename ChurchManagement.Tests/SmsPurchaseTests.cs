@@ -48,6 +48,45 @@ public class PaystackWebhookTests
     }
 
     [Fact]
+    public void A_fee_added_on_top_still_counts_as_paid_but_paying_less_does_not()
+    {
+        Assert.True(new PaystackCharge("success", 2500, "GHS", "r").Covers(2500));
+        Assert.True(new PaystackCharge("success", 2550, "GHS", "r", 2500).Covers(2500));   // customer paid the fee
+        Assert.False(new PaystackCharge("success", 2550, "GHS", "r").Covers(2500));        // more, with nothing to explain it
+        Assert.False(new PaystackCharge("success", 100, "GHS", "r", 2500).Covers(2500));   // paid less than asked
+        Assert.False(new PaystackCharge("success", 2550, "GHS", "r", 100).Covers(2500));   // asked for something else
+
+        var body = Body.Replace("\"amount\":2500", "\"amount\":2550,\"requested_amount\":2500");
+        Assert.Equal(2500, PaystackWebhook.ReadSuccessfulCharge(body)!.RequestedPesewas);
+    }
+
+    // Stands in for the network
+    private sealed class Handler(Func<HttpResponseMessage> reply) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(reply());
+    }
+
+    [Fact]
+    public async Task A_slow_or_unreadable_reply_is_reported_like_any_other_connection_problem()
+    {
+        PaystackClient Client(Func<HttpResponseMessage> reply) =>
+            new(new HttpClient(new Handler(reply)), Options.Create(new PaystackOptions { SecretKey = Key }));
+
+        var slow = Client(() => throw new TaskCanceledException());
+        var broken = Client(() => new HttpResponseMessage(System.Net.HttpStatusCode.BadGateway)
+        {
+            Content = new StringContent("<html>Bad gateway</html>")
+        });
+
+        foreach (var client in new[] { slow, broken })
+        {
+            await Assert.ThrowsAsync<HttpRequestException>(() => client.InitializeAsync("a@b.com", 2500, "r", null, CancellationToken.None));
+            await Assert.ThrowsAsync<HttpRequestException>(() => client.VerifyAsync("r", CancellationToken.None));
+        }
+    }
+
+    [Fact]
     public void Packs_cost_less_per_text_as_they_get_bigger_and_can_be_found_by_id()
     {
         var perText = SmsPack.All.Select(p => (decimal)p.PricePesewas / p.Credits).ToList();

@@ -135,7 +135,7 @@ public class SmsPurchaseService(
     {
         if (purchase.Status != SmsPurchaseStatus.Pending || !charge.Succeeded) return;
 
-        if (charge.AmountPesewas != purchase.AmountPesewas || !string.Equals(charge.Currency, "GHS", StringComparison.OrdinalIgnoreCase))
+        if (!charge.Covers(purchase.AmountPesewas) || !string.Equals(charge.Currency, "GHS", StringComparison.OrdinalIgnoreCase))
         {
             log.LogError("Payment {Reference} was for {Amount} {Currency}, not {Expected} GHS. No credit added.",
                 purchase.Reference, charge.AmountPesewas, charge.Currency, purchase.AmountPesewas);
