@@ -177,6 +177,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISmsService, SmsService>();
         services.AddScoped<SmsBroadcastProcessor>();
         services.AddHostedService<SmsDispatcher>();
+        services.AddScoped<IUnverifiedChurchCleaner, UnverifiedChurchCleaner>();
+        services.AddHostedService<UnverifiedChurchCleanupWorker>();
         services.AddScoped<IChurchProfileService, ChurchProfileService>();
         services.AddMemoryCache();
         services.AddScoped<ITenantContext, TenantContext>();
