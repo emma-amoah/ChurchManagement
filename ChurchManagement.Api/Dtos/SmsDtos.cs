@@ -144,3 +144,39 @@ public class SmsRecipientListQuery : PagedQuery
 {
     public SmsRecipientStatus? Status { get; set; }
 }
+
+public class SmsPackDto
+{
+    public string Id { get; set; } = string.Empty;
+    public int Credits { get; set; }
+    public decimal Price { get; set; }          // GH₵
+    public decimal PricePerText { get; set; }   // GH₵, for showing the saving on bigger packs
+}
+
+public class SmsPacksDto
+{
+    // False until the Paystack key is set: the web hides the buy buttons
+    public bool Enabled { get; set; }
+    public IReadOnlyList<SmsPackDto> Packs { get; set; } = [];
+}
+
+public class StartSmsPurchaseRequest
+{
+    [System.ComponentModel.DataAnnotations.Required]
+    public string PackId { get; set; } = string.Empty;
+}
+
+public class SmsPurchaseStartedDto
+{
+    public string Reference { get; set; } = string.Empty;
+    // Send the person here to pay
+    public string PaymentUrl { get; set; } = string.Empty;
+}
+
+public class SmsPurchaseResultDto
+{
+    public string Reference { get; set; } = string.Empty;
+    // Pending, Paid or Failed
+    public string Status { get; set; } = string.Empty;
+    public int Credits { get; set; }
+}
