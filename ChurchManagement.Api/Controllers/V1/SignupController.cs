@@ -22,6 +22,12 @@ public class SignupController(ISignupService signup) : ControllerBase
     public async Task<ActionResult<CodeAvailabilityDto>> Code([FromQuery] string code, CancellationToken ct) =>
         Ok(await signup.CheckCodeAsync(code ?? string.Empty, ct));
 
+    // The plans on offer, for the comparison on the sign-up page and in Settings
+    [HttpGet("plans")]
+    [EnableRateLimiting("public-read")]   // its own allowance: looking at prices must not use up the sign-in attempts
+    [ProducesResponseType(typeof(IReadOnlyList<PublicPlanDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<PublicPlanDto>>> Plans(CancellationToken ct) => Ok(await signup.ListPlansAsync(ct));
+
     [HttpPost]
     [ProducesResponseType(typeof(SignUpResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

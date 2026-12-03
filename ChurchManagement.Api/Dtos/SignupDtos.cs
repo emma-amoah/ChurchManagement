@@ -57,3 +57,19 @@ public class CodeAvailabilityDto
     // Why it cannot be used (null when it can)
     public string? Reason { get; set; }
 }
+
+// A plan as shown to someone deciding whether to sign up
+public class PublicPlanDto
+{
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public decimal MonthlyPrice { get; set; }
+    public string Currency { get; set; } = "GHS";
+    public int? MaxMembers { get; set; }
+    public int? MaxUsers { get; set; }
+    public bool AllowMessaging { get; set; }
+    public bool AllowCustomBranding { get; set; }
+    public bool AllowCustomSenderId { get; set; }
+    public int? MonthlySmsLimit { get; set; }
+}

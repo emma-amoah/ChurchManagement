@@ -19,16 +19,31 @@ public static class PlatformSeeder
         await SeedSuperAdminAsync(sp, logger, ct);
     }
 
-    // Starting plans. Prices are left at 0 on purpose: set them in the back office.
+    // Starting plans, then the plans offered by church size (prices there are a starting point: change them in the back office).
     private static async Task SeedPlansAsync(AppDbContext db, ILogger logger, CancellationToken ct)
     {
-        if (await db.Plans.AnyAsync(ct)) return;
-
-        db.Plans.AddRange(
+        if (!await db.Plans.AnyAsync(ct))
+        {
+            db.Plans.AddRange(
             new Plan { Code = "basic", Name = "Basic", Description = "Everything a church needs to run day to day.", MaxMembers = 300, MaxUsers = 5, AllowMessaging = true, AllowCustomBranding = false, AllowCustomSenderId = false, MonthlySmsLimit = 100, SortOrder = 1 },
             new Plan { Code = "premium", Name = "Premium", Description = "No limits, plus your own church name and logo.", MaxMembers = null, MaxUsers = null, AllowMessaging = true, AllowCustomBranding = true, AllowCustomSenderId = true, MonthlySmsLimit = 1000, SortOrder = 2 });
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("Seeded the Basic and Premium plans");
+        }
+
+        // The plans churches are offered by size. Added once, by code: after that the back office owns them, so edits stay.
+        var offered = new[]
+        {
+            new Plan { Code = "starter", Name = "Starter", Description = "For small churches. GH₵150 a month for your first 6 months, then GH₵200 a month.", MonthlyPrice = 150, MaxMembers = 150, MaxUsers = 3, AllowMessaging = true, MonthlySmsLimit = 300, SortOrder = 10 },
+            new Plan { Code = "standard", Name = "Standard", Description = "For growing churches with more people to look after.", MonthlyPrice = 400, MaxMembers = 600, MaxUsers = 10, AllowMessaging = true, MonthlySmsLimit = 1000, SortOrder = 11 },
+            new Plan { Code = "pro", Name = "Pro", Description = "For large churches: your own church name, logo and text sender name.", MonthlyPrice = 750, MaxMembers = 2000, MaxUsers = null, AllowMessaging = true, AllowCustomBranding = true, AllowCustomSenderId = true, MonthlySmsLimit = 2000, SortOrder = 12 },
+        };
+        var existing = await db.Plans.IgnoreQueryFilters().Select(p => p.Code).ToListAsync(ct);
+        var missing = offered.Where(p => !existing.Contains(p.Code)).ToList();
+        if (missing.Count == 0) return;
+        db.Plans.AddRange(missing);
         await db.SaveChangesAsync(ct);
-        logger.LogInformation("Seeded the Basic and Premium plans");
+        logger.LogInformation("Seeded the plans {Codes}", string.Join(", ", missing.Select(p => p.Code)));
     }
 
     // The church whose data is in this database today. It starts on Premium with no end date,
