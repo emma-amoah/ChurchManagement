@@ -51,6 +51,12 @@ public class Tenant : BaseEntity
     public string? Town { get; set; }
     public string? Area { get; set; }
 
+    // Told to us at self sign-up (empty for churches added before, or by the back office)
+    public string? Structure { get; set; }             // "Independent" or "Branch"
+    public string? ParentDenomination { get; set; }
+    public string? ContactRole { get; set; }
+    public DateTime? AuthorityConfirmedAt { get; set; }
+
     // The initials that start this church's membership numbers. Set once.
     public string? MemberIdPrefix { get; set; }
 

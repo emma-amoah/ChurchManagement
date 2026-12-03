@@ -43,6 +43,9 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.Property(t => t.Town).HasMaxLength(80);
         b.Property(t => t.Area).HasMaxLength(120);
         b.Property(t => t.MemberIdPrefix).HasMaxLength(4);
+        b.Property(t => t.Structure).HasMaxLength(20);
+        b.Property(t => t.ParentDenomination).HasMaxLength(120);
+        b.Property(t => t.ContactRole).HasMaxLength(60);
         b.Property(t => t.SmsSenderId).HasMaxLength(11);
         b.Property(t => t.BillingCycle).HasConversion<string>().HasMaxLength(10);
         b.Property(t => t.Status).HasConversion<string>().HasMaxLength(15);

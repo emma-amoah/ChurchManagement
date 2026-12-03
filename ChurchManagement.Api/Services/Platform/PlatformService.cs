@@ -373,6 +373,8 @@ public class PlatformService(
             CurrentPeriodEnd = item.CurrentPeriodEnd, TrialEndsAt = item.TrialEndsAt, ContactName = item.ContactName,
             ContactEmail = item.ContactEmail, IsDefault = item.IsDefault, CreatedAt = item.CreatedAt,
             FoundedOn = item.FoundedOn, Region = item.Region, Town = item.Town, Area = t.Area, MemberIdPrefix = t.MemberIdPrefix,
+            Structure = t.Structure, ParentDenomination = t.ParentDenomination, ContactRole = t.ContactRole,
+            AuthorityConfirmedAt = t.AuthorityConfirmedAt,
             PlanId = t.PlanId, ContactPhone = t.ContactPhone, Notes = t.Notes, SuspendedReason = t.SuspendedReason,
             SmsSenderId = t.SmsSenderId, SmsSenderApproved = t.SmsSenderApproved,
             PlanAllowsCustomSenderId = t.Plan.AllowCustomSenderId, PlanMonthlySmsLimit = t.Plan.MonthlySmsLimit,

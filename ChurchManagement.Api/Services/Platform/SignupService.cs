@@ -61,6 +61,11 @@ public class SignupService(
     {
         if (!r.AcceptTerms) throw new BadRequestException("Please accept the Terms of Service and Privacy Policy to continue.");
 
+        if (!r.ConfirmAuthority) throw new BadRequestException("Please confirm that you are authorised to open an account for this church.");
+        var phone = SignupIdentity.Phone(r.Phone);
+        var role = SignupIdentity.Role(r.Role);
+        var (structure, parent) = SignupIdentity.Structure(r.Structure, r.ParentDenomination);
+
         var email = r.Email.Trim();
         var name = r.ChurchName.Trim();
         var code = SignupRules.Slug(string.IsNullOrWhiteSpace(r.ChurchCode) ? name : r.ChurchCode);
@@ -78,7 +83,11 @@ public class SignupService(
             Code = code,
             ContactName = r.FullName.Trim(),
             ContactEmail = email,
-            ContactPhone = string.IsNullOrWhiteSpace(r.Phone) ? null : r.Phone.Trim(),
+            ContactPhone = phone,
+            ContactRole = role,
+            Structure = structure,
+            ParentDenomination = parent,
+            AuthorityConfirmedAt = Now,
             PlanId = plan.Id,
             BillingCycle = BillingCycle.Monthly,
             Status = TenantStatus.Unverified,
@@ -113,7 +122,7 @@ public class SignupService(
         }
         await userManager.AddToRoleAsync(user, Roles.Admin);
 
-        Audit(tenant.Id, user, "Signed up a new church and accepted the Terms and Privacy Policy");
+        Audit(tenant.Id, user, "Signed up a new church, confirmed authority to act for it and accepted the Terms and Privacy Policy");
         await SendVerificationAsync(user);
         return new SignUpResponse { Email = email, ChurchCode = code, TrialDays = SignupRules.TrialDays };
     }
