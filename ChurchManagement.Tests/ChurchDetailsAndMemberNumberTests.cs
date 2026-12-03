@@ -60,8 +60,11 @@ public class MemberNumberTests(SqlServerFixture fx) : IClassFixture<SqlServerFix
             var archived = M("Esi");
             setup.Members.AddRange(M("Ama"), M("Akua"), archived);
             await setup.SaveChangesAsync();
-            setup.Members.Remove(archived);
-            await setup.SaveChangesAsync();
+
+            // Archived the way the app does it: loaded afresh, without its history
+            await using var later = fx.Db(fx.ChurchA);
+            later.Members.Remove(await later.Members.SingleAsync(m => m.Id == archived.Id));
+            await later.SaveChangesAsync();
         }
 
         await using var db = fx.Db(null);
