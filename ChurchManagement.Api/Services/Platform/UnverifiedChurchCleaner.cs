@@ -27,7 +27,7 @@ public class UnverifiedChurchCleaner(AppDbContext db, TimeProvider time, ILogger
         {
             try
             {
-                if (await RemoveAsync(c.Id, ct)) removed++;
+                if (await RemoveAsync(c.Id, cutoff, ct)) removed++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -39,19 +39,32 @@ public class UnverifiedChurchCleaner(AppDbContext db, TimeProvider time, ILogger
         return removed;
     }
 
-    // Only a church nobody has used: no confirmed account and no members. Anything else is left for a person to look at.
-    private async Task<bool> RemoveAsync(Guid id, CancellationToken ct)
+    // Only a church nobody has used: no confirmed account, no members and no money recorded. Anything else is left
+    // for a person to look at. All or nothing: if any step fails or the church turns out to be in use, nothing is removed.
+    private async Task<bool> RemoveAsync(Guid id, DateTime cutoff, CancellationToken ct)
     {
-        if (await db.Users.AnyAsync(u => u.TenantId == id && u.EmailConfirmed, ct)) return false;
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // Lock the church first and check it is still unconfirmed, so a confirmation cannot slip in halfway
+        var claimed = await db.Tenants
+            .Where(t => t.Id == id && t.Status == TenantStatus.Unverified && !t.IsDefault && t.CreatedAt <= cutoff)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, TenantStatus.Unverified), ct);
+        if (claimed == 0) return false;
+
         if (await db.Members.IgnoreQueryFilters().AnyAsync(m => m.TenantId == id, ct)) return false;
+        if (await db.TenantPayments.IgnoreQueryFilters().AnyAsync(p => p.TenantId == id, ct)) return false;
 
         // The accounts' sign-in records go with them (their tables cascade from the account)
-        await db.Users.Where(u => u.TenantId == id).ExecuteDeleteAsync(ct);
+        await db.Users.Where(u => u.TenantId == id && !u.EmailConfirmed).ExecuteDeleteAsync(ct);
+        if (await db.Users.AnyAsync(u => u.TenantId == id, ct)) return false;   // a confirmed account: roll everything back
+
         await db.ChurchRoles.IgnoreQueryFilters().Where(r => r.TenantId == id).ExecuteDeleteAsync(ct);
         await db.GivingTypes.IgnoreQueryFilters().Where(g => g.TenantId == id).ExecuteDeleteAsync(ct);
         await db.ChurchProfiles.IgnoreQueryFilters().Where(p => p.TenantId == id).ExecuteDeleteAsync(ct);
         await db.ActivityLogs.Where(a => a.TenantId == id).ExecuteDeleteAsync(ct);
         await db.Tenants.Where(t => t.Id == id).ExecuteDeleteAsync(ct);
+
+        await transaction.CommitAsync(ct);   // leaving without this undoes every step above
         return true;
     }
 }

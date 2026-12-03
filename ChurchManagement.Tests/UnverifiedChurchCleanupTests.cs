@@ -66,6 +66,29 @@ public class UnverifiedChurchCleanupTests(SqlServerFixture fx) : IClassFixture<S
     }
 
     [SkippableFact]
+    public async Task A_church_with_a_recorded_payment_is_left_completely_intact()
+    {
+        NeedDatabase();
+        var (church, user) = await SignedUpAsync("paid-by-hand", TenantStatus.Unverified, ageDays: 10, confirmed: false);
+        await using (var setup = fx.Db(null))
+        {
+            setup.TenantPayments.Add(new TenantPayment
+            {
+                TenantId = church, Amount = 150, Method = TenantPaymentMethod.Cash, PaidAt = DateTime.UtcNow,
+                BillingCycle = BillingCycle.Monthly, PeriodStart = DateTime.UtcNow, PeriodEnd = DateTime.UtcNow.AddMonths(1)
+            });
+            await setup.SaveChangesAsync();
+        }
+
+        await CleanAsync();
+
+        await using var db = fx.Db(null);
+        Assert.True(await db.Tenants.IgnoreQueryFilters().AnyAsync(t => t.Id == church));
+        Assert.True(await db.Users.AnyAsync(u => u.Id == user));
+        Assert.True(await db.ChurchRoles.IgnoreQueryFilters().AnyAsync(r => r.TenantId == church));
+    }
+
+    [SkippableFact]
     public async Task Recent_confirmed_and_used_churches_are_left_alone()
     {
         NeedDatabase();
