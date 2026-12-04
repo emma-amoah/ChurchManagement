@@ -17,8 +17,18 @@ public class SignUpRequest
     [Required, EmailAddress, StringLength(256)]
     public string Email { get; set; } = string.Empty;
 
-    [StringLength(30)]
-    public string? Phone { get; set; }
+    [Required, StringLength(30)]
+    public string Phone { get; set; } = string.Empty;
+
+    // "Independent" (or headquarters) or "Branch" of a denomination
+    [Required, StringLength(20)] public string Structure { get; set; } = string.Empty;
+    [StringLength(120)] public string? ParentDenomination { get; set; }
+
+    // The position of the person signing up
+    [Required, StringLength(60)] public string Role { get; set; } = string.Empty;
+
+    // Must be true: they are authorised to open the account for this church
+    public bool ConfirmAuthority { get; set; }
 
     [Required, StringLength(100, MinimumLength = 10)]
     public string Password { get; set; } = string.Empty;

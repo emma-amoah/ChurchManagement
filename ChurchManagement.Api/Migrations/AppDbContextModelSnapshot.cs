@@ -1910,6 +1910,9 @@ namespace ChurchManagement.Api.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<DateTime?>("AuthorityConfirmedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("BillingCycle")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -1931,6 +1934,10 @@ namespace ChurchManagement.Api.Migrations
                     b.Property<string>("ContactPhone")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ContactRole")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -1969,6 +1976,10 @@ namespace ChurchManagement.Api.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("ParentDenomination")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
                     b.Property<Guid>("PlanId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1996,6 +2007,10 @@ namespace ChurchManagement.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(15)
                         .HasColumnType("nvarchar(15)");
+
+                    b.Property<string>("Structure")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("SuspendedReason")
                         .HasMaxLength(300)

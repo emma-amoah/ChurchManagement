@@ -85,6 +85,10 @@ public class TenantDto : TenantListItemDto
     public Guid PlanId { get; set; }
     public string? Area { get; set; }
     public string? MemberIdPrefix { get; set; }
+    public string? Structure { get; set; }
+    public string? ParentDenomination { get; set; }
+    public string? ContactRole { get; set; }
+    public DateTime? AuthorityConfirmedAt { get; set; }
     public string? ContactPhone { get; set; }
     public string? Notes { get; set; }
     public string? SuspendedReason { get; set; }
