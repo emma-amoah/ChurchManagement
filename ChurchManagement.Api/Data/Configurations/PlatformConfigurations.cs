@@ -15,7 +15,7 @@ public class PlanConfiguration : IEntityTypeConfiguration<Plan>
         b.Property(p => p.Currency).HasMaxLength(3).IsRequired();
         b.Property(p => p.MonthlyPrice).HasPrecision(18, 2);
         b.Property(p => p.YearlyPrice).HasPrecision(18, 2);
-        b.HasIndex(p => p.Code).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(p => p.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
     }
 }
 
@@ -29,7 +29,7 @@ public class PlanChangeRequestConfiguration : IEntityTypeConfiguration<PlanChang
         b.Property(r => r.Status).HasConversion<string>().HasMaxLength(10);
         b.Property(r => r.DecisionNote).HasMaxLength(300);
         // A church has one waiting request at most
-        b.HasIndex(r => r.TenantId).IsUnique().HasFilter("[Status] = 'Pending' AND [IsDeleted] = 0");
+        b.HasIndex(r => r.TenantId).IsUnique().HasFilter("\"Status\" = 'Pending' AND \"IsDeleted\" = false");
         b.HasIndex(r => new { r.Status, r.CreatedAt });
         b.HasOne<Tenant>().WithMany().HasForeignKey(r => r.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Plan>().WithMany().HasForeignKey(r => r.PlanId).OnDelete(DeleteBehavior.Restrict);
@@ -66,9 +66,9 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.Property(t => t.SmsSenderId).HasMaxLength(11);
         b.Property(t => t.BillingCycle).HasConversion<string>().HasMaxLength(10);
         b.Property(t => t.Status).HasConversion<string>().HasMaxLength(15);
-        b.HasIndex(t => t.Code).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(t => t.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
         // Two churches can never send under the same name (SQL Server compares text without regard to case)
-        b.HasIndex(t => t.SmsSenderId).IsUnique().HasFilter("[SmsSenderId] IS NOT NULL AND [IsDeleted] = 0");
+        b.HasIndex(t => t.SmsSenderId).IsUnique().HasFilter("\"SmsSenderId\" IS NOT NULL AND \"IsDeleted\" = false");
         b.HasOne(t => t.Plan).WithMany().HasForeignKey(t => t.PlanId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(t => t.Payments).WithOne(p => p.Tenant).HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
     }

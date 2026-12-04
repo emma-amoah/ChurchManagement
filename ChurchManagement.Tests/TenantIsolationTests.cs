@@ -6,9 +6,9 @@ using Xunit;
 namespace ChurchManagement.Tests;
 
 // The promise of the platform: one church never sees or changes another church's data.
-public class TenantIsolationTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class TenantIsolationTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
-    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
 
     private static string Unique(string prefix) => $"{prefix} {Guid.NewGuid():N}";
 

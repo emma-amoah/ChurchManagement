@@ -30,22 +30,7 @@ public class DatabaseInitializer(
             await db.Database.MigrateAsync(ct);
         }
 
-        // On by default everywhere: the scripts are CREATE OR ALTER (safe to repeat) and keep the procedures in step with the code
-        // on every deploy. Set Database:InstallProcedures=false only if the database login may not create procedures.
-        if (configuration.GetValue("Database:InstallProcedures", true))
-        {
-            try
-            {
-                await ProcedureInstaller.InstallAsync(db, logger, ct);
-            }
-            catch (Exception ex) when (!environment.IsDevelopment())
-            {
-                // Do not take the whole app down over the reports: log loudly and carry on. In Development it still fails fast.
-                logger.LogError(ex,
-                    "Could not install the stored procedures. Reports will fail until they are installed. " +
-                    "Give the app's database login permission to create procedures, or run sql/procedures/*.sql once and set Database:InstallProcedures=false.");
-            }
-        }
+        // Postgres copy: no stored procedures to install (ReportService was rewritten as LINQ — see NOTES-POSTGRES.md).
 
         await SeedRolesAsync(scope.ServiceProvider, ct);
 

@@ -12,10 +12,10 @@ public class ChurchProfileConfiguration : IEntityTypeConfiguration<ChurchProfile
         b.Property(p => p.Name).HasMaxLength(80);
         b.Property(p => p.MomoNumber).HasMaxLength(15);
         b.Property(p => p.MomoAccountName).HasMaxLength(80);
-        b.Property(p => p.Logo).HasColumnType("varbinary(max)");
-        b.Property(p => p.DarkLogo).HasColumnType("varbinary(max)");
+        b.Property(p => p.Logo).HasColumnType("bytea");
+        b.Property(p => p.DarkLogo).HasColumnType("bytea");
         b.Property(p => p.LogoContentType).HasMaxLength(30);
         b.Property(p => p.DarkLogoContentType).HasMaxLength(30);
-        b.Property(p => p.RowVersion).IsRowVersion();
+        b.Property(p => p.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
     }
 }

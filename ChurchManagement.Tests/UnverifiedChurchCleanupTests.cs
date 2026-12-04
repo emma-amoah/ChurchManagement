@@ -25,9 +25,9 @@ public class AbandonedChurchRuleTests
     }
 }
 
-public class UnverifiedChurchCleanupTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class UnverifiedChurchCleanupTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
-    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
 
     private async Task<(Guid Church, Guid User)> SignedUpAsync(string code, TenantStatus status, int ageDays, bool confirmed)
     {

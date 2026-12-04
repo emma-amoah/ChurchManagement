@@ -23,7 +23,7 @@ public class PushOptionsTests
     }
 }
 
-public class PushSubscriptionTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class PushSubscriptionTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private sealed class FakeUser(Guid id) : ICurrentUser
     {
@@ -52,7 +52,7 @@ public class PushSubscriptionTests(SqlServerFixture fx) : IClassFixture<SqlServe
     [SkippableFact]
     public void Config_hides_the_key_when_alerts_are_not_set_up()
     {
-        Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+        Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
         var off = As(Guid.NewGuid(), new PushOptions { PublicKey = "pub" }).GetConfig();
         Assert.False(off.Enabled);
         Assert.Null(off.PublicKey);
@@ -62,7 +62,7 @@ public class PushSubscriptionTests(SqlServerFixture fx) : IClassFixture<SqlServe
     [SkippableFact]
     public async Task Subscribing_stores_the_device_and_a_shared_phone_moves_to_the_newest_person()
     {
-        Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+        Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
         var ann = Guid.NewGuid();
         var ben = Guid.NewGuid();
         var endpoint = NewEndpoint();
@@ -77,7 +77,7 @@ public class PushSubscriptionTests(SqlServerFixture fx) : IClassFixture<SqlServe
     [SkippableFact]
     public async Task Unsubscribing_only_removes_the_callers_own_device()
     {
-        Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+        Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
         var ann = Guid.NewGuid();
         var ben = Guid.NewGuid();
         var endpoint = NewEndpoint();
@@ -93,7 +93,7 @@ public class PushSubscriptionTests(SqlServerFixture fx) : IClassFixture<SqlServe
     [SkippableFact]
     public async Task Only_https_addresses_are_accepted_and_nothing_is_stored_when_alerts_are_off()
     {
-        Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+        Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
         await Assert.ThrowsAsync<BadRequestException>(() =>
             As(Guid.NewGuid()).SubscribeAsync(Device("http://push.example.test/insecure"), null, CancellationToken.None));
         await Assert.ThrowsAsync<BadRequestException>(() =>

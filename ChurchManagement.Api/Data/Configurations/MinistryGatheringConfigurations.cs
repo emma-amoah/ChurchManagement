@@ -13,8 +13,8 @@ public class MinistryConfiguration : IEntityTypeConfiguration<Ministry>
         b.Property(m => m.Name).IsRequired().HasMaxLength(100);
         b.Property(m => m.Description).HasMaxLength(500);
         b.Property(m => m.Kind).HasConversion<string>().HasMaxLength(15).HasDefaultValue(MinistryKind.Ministry);
-        b.Property(m => m.RowVersion).IsRowVersion();
-        b.HasIndex(m => new { m.TenantId, m.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.Property(m => m.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
+        b.HasIndex(m => new { m.TenantId, m.Name }).IsUnique().HasFilter("\"IsDeleted\" = false");
     }
 }
 
@@ -24,13 +24,13 @@ public class MinistryMemberConfiguration : IEntityTypeConfiguration<MinistryMemb
     {
         b.ToTable("MinistryMembers");
         b.Property(x => x.Role).HasConversion<string>().HasMaxLength(15);
-        b.Property(x => x.RowVersion).IsRowVersion();
+        b.Property(x => x.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.HasOne(x => x.Ministry).WithMany(m => m.Members).HasForeignKey(x => x.MinistryId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Restrict);
 
         // A member can be in a ministry only once at a time (past memberships are allowed).
-        b.HasIndex(x => new { x.MinistryId, x.MemberId }).IsUnique().HasFilter("[LeftOn] IS NULL AND [IsDeleted] = 0");
+        b.HasIndex(x => new { x.MinistryId, x.MemberId }).IsUnique().HasFilter("\"LeftOn\" IS NULL AND \"IsDeleted\" = false");
         b.HasIndex(x => x.MemberId);
     }
 }
@@ -44,9 +44,9 @@ public class GatheringConfiguration : IEntityTypeConfiguration<Gathering>
         b.Property(g => g.Location).HasMaxLength(150);
         b.Property(g => g.Notes).HasMaxLength(500);
         b.Property(g => g.Type).HasConversion<string>().HasMaxLength(20);
-        b.Property(g => g.RowVersion).IsRowVersion();
+        b.Property(g => g.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
-        b.HasIndex(g => new { g.TenantId, g.Date, g.Type, g.Title }).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(g => new { g.TenantId, g.Date, g.Type, g.Title }).IsUnique().HasFilter("\"IsDeleted\" = false");
         b.HasIndex(g => g.Date);
     }
 }
@@ -56,12 +56,12 @@ public class AttendanceRecordConfiguration : IEntityTypeConfiguration<Attendance
     public void Configure(EntityTypeBuilder<AttendanceRecord> b)
     {
         b.ToTable("AttendanceRecords");
-        b.Property(a => a.RowVersion).IsRowVersion();
+        b.Property(a => a.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.HasOne(a => a.Gathering).WithMany(g => g.Attendance).HasForeignKey(a => a.GatheringId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(a => a.Member).WithMany().HasForeignKey(a => a.MemberId).OnDelete(DeleteBehavior.Restrict);
 
-        b.HasIndex(a => new { a.GatheringId, a.MemberId }).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(a => new { a.GatheringId, a.MemberId }).IsUnique().HasFilter("\"IsDeleted\" = false");
         b.HasIndex(a => a.MemberId);
     }
 }
@@ -73,7 +73,7 @@ public class AnnouncementConfiguration : IEntityTypeConfiguration<Announcement>
         b.ToTable("Announcements");
         b.Property(a => a.Title).IsRequired().HasMaxLength(150);
         b.Property(a => a.Body).IsRequired().HasMaxLength(4000);
-        b.Property(a => a.RowVersion).IsRowVersion();
+        b.Property(a => a.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.HasIndex(a => a.ExpiresOn);
     }
@@ -88,7 +88,7 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
         b.Property(n => n.Title).IsRequired().HasMaxLength(150);
         b.Property(n => n.Body).IsRequired().HasMaxLength(500);
         b.Property(n => n.Link).HasMaxLength(200);
-        b.Property(n => n.RowVersion).IsRowVersion();
+        b.Property(n => n.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         // "my unread, newest first" is the only way they are read
         b.HasIndex(n => new { n.UserId, n.ReadAt, n.CreatedAt });
@@ -104,7 +104,7 @@ public class PastorNoteConfiguration : IEntityTypeConfiguration<PastorNote>
         b.Property(n => n.Body).IsRequired(); // nvarchar(max)
         b.Property(n => n.PlainText).IsRequired();
         b.Property(n => n.Tags).IsRequired().HasMaxLength(400);
-        b.Property(n => n.RowVersion).IsRowVersion();
+        b.Property(n => n.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         // "my notes, pinned first, newest first" is the only way they are read
         b.HasIndex(n => new { n.OwnerUserId, n.IsPinned, n.UpdatedAt });
@@ -121,7 +121,7 @@ public class WebPushSubscriptionConfiguration : IEntityTypeConfiguration<WebPush
         b.Property(s => s.P256dh).IsRequired().HasMaxLength(200);
         b.Property(s => s.Auth).IsRequired().HasMaxLength(100);
         b.Property(s => s.UserAgent).HasMaxLength(200);
-        b.Property(s => s.RowVersion).IsRowVersion();
+        b.Property(s => s.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.HasIndex(s => s.UserId);
         b.HasIndex(s => s.EndpointHash); // a device is found by its (hashed) address; the address itself is too long to index
@@ -135,7 +135,7 @@ public class ChurchEventConfiguration : IEntityTypeConfiguration<ChurchEvent>
         b.ToTable("Events");
         b.Property(e => e.Title).IsRequired().HasMaxLength(150);
         b.Property(e => e.Description).HasMaxLength(2000);
-        b.Property(e => e.RowVersion).IsRowVersion();
+        b.Property(e => e.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.HasIndex(e => e.Date);
     }

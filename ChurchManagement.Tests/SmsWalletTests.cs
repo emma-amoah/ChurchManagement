@@ -42,7 +42,7 @@ public class SmsAllowanceMathTests
     }
 }
 
-public class SmsWalletTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class SmsWalletTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private (AppDbContext Db, SmsWalletService Wallet) ForChurch(Guid church)
     {

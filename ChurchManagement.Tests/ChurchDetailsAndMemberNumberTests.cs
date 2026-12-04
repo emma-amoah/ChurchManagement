@@ -47,14 +47,14 @@ public class ChurchDetailRulesTests
     }
 }
 
-public class MemberNumberTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class MemberNumberTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private static Member M(string first) => new() { FirstName = first, LastName = "Mensah", Gender = ChurchManagement.Api.Models.Gender.Female };
 
     [SkippableFact]
     public async Task Members_without_a_number_get_one_each_and_keep_it()
     {
-        Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+        Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
         await using (var setup = fx.Db(fx.ChurchA))
         {
             var archived = M("Esi");
@@ -82,7 +82,7 @@ public class MemberNumberTests(SqlServerFixture fx) : IClassFixture<SqlServerFix
     [SkippableFact]
     public async Task The_database_refuses_the_same_number_twice_in_one_church_but_not_in_two()
     {
-        Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+        Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
         async Task Add(Guid church, string name)
         {
             await using var db = fx.Db(church);

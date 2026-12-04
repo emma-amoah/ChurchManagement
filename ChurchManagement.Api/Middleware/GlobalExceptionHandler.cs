@@ -50,8 +50,8 @@ public class GlobalExceptionHandler(
         DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "Conflict",
             "This record was changed by someone else. Reload it and try again."),
 
-        // 2601 / 2627 = unique index / unique constraint violation in SQL Server
-        DbUpdateException { InnerException: Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 } } =>
+        // 23505 = unique_violation in Postgres (was SQL Server error 2601/2627 before this copy)
+        DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: "23505" } } =>
             (StatusCodes.Status409Conflict, "Conflict", "A record with the same unique value already exists."),
 
         BadHttpRequestException => (StatusCodes.Status400BadRequest, "Bad request", "The request body could not be read."),

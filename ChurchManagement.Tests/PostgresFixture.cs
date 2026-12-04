@@ -2,19 +2,19 @@ using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Models.Entities;
 using ChurchManagement.Api.Services;
 using ChurchManagement.Api.Services.Tenancy;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace ChurchManagement.Tests;
 
-// A real SQL Server, because the things worth testing (query filters, foreign keys, unique indexes, the migrations themselves)
+// A real Postgres, because the things worth testing (query filters, foreign keys, unique indexes, the migrations themselves)
 // behave differently in fake in-memory databases.
 //
-// Set TEST_SQL_CONNECTION to a connection string of a server where a database can be created (CI does this with a SQL Server container).
-// Without it the tests are reported as skipped, not passed.
-//   PowerShell:  $env:TEST_SQL_CONNECTION = "Server=localhost,1433;User Id=sa;Password=<your local sa password>;TrustServerCertificate=True"
-public sealed class SqlServerFixture : IAsyncLifetime
+// Set TEST_PGSQL_CONNECTION to a connection string of a server where a database can be created (CI does this with a Postgres
+// container). Without it the tests are reported as skipped, not passed.
+//   PowerShell:  $env:TEST_PGSQL_CONNECTION = "Host=localhost;Port=5432;Username=postgres;Password=<your local password>"
+public sealed class PostgresFixture : IAsyncLifetime
 {
     private string? _serverConnection;
     private string? _databaseConnection;
@@ -27,21 +27,23 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _serverConnection = Environment.GetEnvironmentVariable("TEST_SQL_CONNECTION");
+        _serverConnection = Environment.GetEnvironmentVariable("TEST_PGSQL_CONNECTION");
         if (string.IsNullOrWhiteSpace(_serverConnection)) return;
 
         await WaitForServerAsync(_serverConnection);
 
-        _databaseName = $"overseer_test_{Guid.NewGuid():N}";
-        await using (var connection = new SqlConnection(_serverConnection))
+        // Lowercase, Postgres folds unquoted identifiers to lowercase; quoting isn't needed for a name this simple
+        // but an all-lowercase name avoids ever having to think about it.
+        _databaseName = $"overseer_test_{Guid.NewGuid():N}".ToLowerInvariant();
+        await using (var connection = new NpgsqlConnection(_serverConnection))
         {
             await connection.OpenAsync();
             await using var command = connection.CreateCommand();
-            command.CommandText = $"CREATE DATABASE [{_databaseName}]";
+            command.CommandText = $"CREATE DATABASE \"{_databaseName}\"";
             await command.ExecuteNonQueryAsync();
         }
 
-        _databaseConnection = new SqlConnectionStringBuilder(_serverConnection) { InitialCatalog = _databaseName }.ConnectionString;
+        _databaseConnection = new NpgsqlConnectionStringBuilder(_serverConnection) { Database = _databaseName }.ConnectionString;
 
         // The real migrations, in order: if one is broken this fails here, which is the point
         await using (var db = Db(null)) await db.Database.MigrateAsync();
@@ -62,7 +64,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         if (_databaseConnection is null) throw new InvalidOperationException("No test database.");
         var tenant = new TenantContext();
         if (church is { } id) tenant.Use(id);
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(_databaseConnection).Options;
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(_databaseConnection).Options;
         return new AppDbContext(options, new NobodySignedIn(), tenant, TimeProvider.System);
     }
 
@@ -71,12 +73,20 @@ public sealed class SqlServerFixture : IAsyncLifetime
         if (_serverConnection is null || _databaseName is null) return;
         try
         {
-            SqlConnection.ClearAllPools();
-            await using var connection = new SqlConnection(_serverConnection);
+            NpgsqlConnection.ClearAllPools();
+            await using var connection = new NpgsqlConnection(_serverConnection);
             await connection.OpenAsync();
-            await using var command = connection.CreateCommand();
-            command.CommandText = $"ALTER DATABASE [{_databaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{_databaseName}]";
-            await command.ExecuteNonQueryAsync();
+            await using (var kill = connection.CreateCommand())
+            {
+                // Postgres refuses to drop a database with other open connections; force them closed first.
+                kill.CommandText =
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = @name AND pid <> pg_backend_pid()";
+                kill.Parameters.AddWithValue("name", _databaseName);
+                await kill.ExecuteNonQueryAsync();
+            }
+            await using var drop = connection.CreateCommand();
+            drop.CommandText = $"DROP DATABASE IF EXISTS \"{_databaseName}\"";
+            await drop.ExecuteNonQueryAsync();
         }
         catch
         {
@@ -92,7 +102,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         {
             try
             {
-                await using var connection = new SqlConnection(connectionString);
+                await using var connection = new NpgsqlConnection(connectionString);
                 await connection.OpenAsync();
                 return;
             }
@@ -102,7 +112,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
                 await Task.Delay(TimeSpan.FromSeconds(2));
             }
         }
-        throw new InvalidOperationException("The test SQL Server did not become available.", last);
+        throw new InvalidOperationException("The test Postgres server did not become available.", last);
     }
 
     private sealed class NobodySignedIn : ICurrentUser

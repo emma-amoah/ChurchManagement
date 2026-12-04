@@ -50,7 +50,7 @@ public class PastorNoteRulesTests
     }
 }
 
-public class PastorNoteTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class PastorNoteTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private sealed class FakeUser(Guid id) : ICurrentUser
     {
@@ -59,7 +59,7 @@ public class PastorNoteTests(SqlServerFixture fx) : IClassFixture<SqlServerFixtu
         public bool IsInRole(string role) => role == Roles.Pastor;
     }
 
-    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
 
     private PastorNoteService As(Guid user) => new(fx.Db(fx.ChurchA), new FakeUser(user));
 

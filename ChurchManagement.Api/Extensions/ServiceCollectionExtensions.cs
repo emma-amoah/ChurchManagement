@@ -60,7 +60,9 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<ActivityLogWriter>();
 
         services.AddDbContext<AppDbContext>((sp, o) => o
-            .UseSqlServer(connectionString)
+            // Neon free-tier computes suspend after 5 minutes idle; the first query after that wakes it up
+            // (a few seconds). EnableRetryOnFailure absorbs that instead of surfacing a transient connection error.
+            .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure())
             .AddInterceptors(sp.GetRequiredService<ActivityAuditInterceptor>()));
         services.AddHostedService<DatabaseInitializer>();
         return services;

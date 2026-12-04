@@ -12,10 +12,10 @@ public class HouseholdConfiguration : IEntityTypeConfiguration<Household>
         b.Property(h => h.Name).IsRequired().HasMaxLength(150);
         b.Property(h => h.Address).HasMaxLength(300);
         b.Property(h => h.Phone).HasMaxLength(20);
-        b.Property(h => h.RowVersion).IsRowVersion();
+        b.Property(h => h.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         // Unique among live rows only, so an archived household's name can be reused.
-        b.HasIndex(h => new { h.TenantId, h.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(h => new { h.TenantId, h.Name }).IsUnique().HasFilter("\"IsDeleted\" = false");
     }
 }
 
@@ -26,7 +26,7 @@ public class MemberConfiguration : IEntityTypeConfiguration<Member>
         b.ToTable("Members");
         b.Property(m => m.MemberNumber).HasMaxLength(12);
         // Unique within a church, archived members included
-        b.HasIndex(m => new { m.TenantId, m.MemberNumber }).IsUnique().HasFilter("[MemberNumber] IS NOT NULL");
+        b.HasIndex(m => new { m.TenantId, m.MemberNumber }).IsUnique().HasFilter("\"MemberNumber\" IS NOT NULL");
         b.Property(m => m.FirstName).IsRequired().HasMaxLength(80);
         b.Property(m => m.OtherNames).HasMaxLength(80);
         b.Property(m => m.LastName).IsRequired().HasMaxLength(80);
@@ -35,7 +35,7 @@ public class MemberConfiguration : IEntityTypeConfiguration<Member>
         b.Property(m => m.Address).HasMaxLength(300);
         b.Property(m => m.PhotoFileName).HasMaxLength(64).IsUnicode(false);
         b.Property(m => m.PhotoContentType).HasMaxLength(50).IsUnicode(false);
-        b.Property(m => m.RowVersion).IsRowVersion();
+        b.Property(m => m.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.Property(m => m.Gender).HasConversion<string>().HasMaxLength(10);
         b.Property(m => m.MaritalStatus).HasConversion<string>().HasMaxLength(10);
@@ -54,8 +54,8 @@ public class MemberConfiguration : IEntityTypeConfiguration<Member>
             .HasForeignKey(m => m.UserId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        b.HasIndex(m => new { m.TenantId, m.Email }).IsUnique().HasFilter("[Email] IS NOT NULL AND [IsDeleted] = 0");
-        b.HasIndex(m => m.UserId).IsUnique().HasFilter("[UserId] IS NOT NULL AND [IsDeleted] = 0");
+        b.HasIndex(m => new { m.TenantId, m.Email }).IsUnique().HasFilter("\"Email\" IS NOT NULL AND \"IsDeleted\" = false");
+        b.HasIndex(m => m.UserId).IsUnique().HasFilter("\"UserId\" IS NOT NULL AND \"IsDeleted\" = false");
         b.HasIndex(m => new { m.LastName, m.FirstName });
         b.HasIndex(m => m.HouseholdId);
         b.HasIndex(m => m.MembershipStatus);

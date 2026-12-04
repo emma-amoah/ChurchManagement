@@ -98,11 +98,11 @@ public class PaystackWebhookTests
     }
 }
 
-public class SmsPurchaseTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class SmsPurchaseTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private const string Key = "sk_test_abc123";
 
-    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
 
     private sealed class NobodyUser : ICurrentUser
     {

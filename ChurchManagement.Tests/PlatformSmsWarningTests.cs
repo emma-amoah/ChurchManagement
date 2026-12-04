@@ -6,7 +6,7 @@ using Xunit;
 
 namespace ChurchManagement.Tests;
 
-public class PlatformSmsWarningTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class PlatformSmsWarningTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private sealed class FixedBalance(decimal balance) : ISmsBalanceReader
     {

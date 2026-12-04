@@ -1,7 +1,7 @@
 using ChurchManagement.Api.Data;
 using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChurchManagement.Api.Services.Tenancy;
@@ -109,11 +109,14 @@ public class TenantProvisioner(IServiceScopeFactory scopes, ILogger<TenantProvis
             .Distinct()
             .ToList();
 
+        // Postgres copy: [bracket] identifiers and the SQL Server `UPDATE ... FROM ... JOIN` form don't
+        // exist here. Table/schema names still come only from EF model metadata, never from a request, so
+        // building the statement from them is as safe as it was on SQL Server.
         foreach (var (schema, table) in tables)
         {
             var changed = await db.Database.ExecuteSqlRawAsync(
-                $"UPDATE [{schema}].[{table}] SET [TenantId] = @t WHERE [TenantId] = @none",
-                [new SqlParameter("@t", defaultTenantId), new SqlParameter("@none", Guid.Empty)], ct);
+                $"UPDATE \"{schema}\".\"{table}\" SET \"TenantId\" = @t WHERE \"TenantId\" = @none",
+                [new NpgsqlParameter("@t", defaultTenantId), new NpgsqlParameter("@none", Guid.Empty)], ct);
             if (changed > 0) logger.LogInformation("Assigned {Count} existing {Table} row(s) to the default church", changed, table);
         }
 
@@ -122,12 +125,12 @@ public class TenantProvisioner(IServiceScopeFactory scopes, ILogger<TenantProvis
         var userRoles = db.Model.FindEntityType(typeof(Microsoft.AspNetCore.Identity.IdentityUserRole<Guid>))!;
         var roles = db.Model.FindEntityType(typeof(Microsoft.AspNetCore.Identity.IdentityRole<Guid>))!;
         var movedUsers = await db.Database.ExecuteSqlRawAsync(
-            $"UPDATE u SET u.[TenantId] = @t FROM [{users.GetSchema() ?? "dbo"}].[{users.GetTableName()}] u " +
-            $"WHERE u.[TenantId] IS NULL AND NOT EXISTS (" +
-            $"SELECT 1 FROM [{userRoles.GetSchema() ?? "dbo"}].[{userRoles.GetTableName()}] ur " +
-            $"JOIN [{roles.GetSchema() ?? "dbo"}].[{roles.GetTableName()}] r ON r.[Id] = ur.[RoleId] " +
-            $"WHERE ur.[UserId] = u.[Id] AND r.[Name] = @super)",
-            [new SqlParameter("@t", defaultTenantId), new SqlParameter("@super", Roles.SuperAdmin)], ct);
+            $"UPDATE \"{users.GetSchema() ?? "dbo"}\".\"{users.GetTableName()}\" u SET \"TenantId\" = @t " +
+            $"WHERE u.\"TenantId\" IS NULL AND NOT EXISTS (" +
+            $"SELECT 1 FROM \"{userRoles.GetSchema() ?? "dbo"}\".\"{userRoles.GetTableName()}\" ur " +
+            $"JOIN \"{roles.GetSchema() ?? "dbo"}\".\"{roles.GetTableName()}\" r ON r.\"Id\" = ur.\"RoleId\" " +
+            $"WHERE ur.\"UserId\" = u.\"Id\" AND r.\"Name\" = @super)",
+            [new NpgsqlParameter("@t", defaultTenantId), new NpgsqlParameter("@super", Roles.SuperAdmin)], ct);
         if (movedUsers > 0) logger.LogInformation("Assigned {Count} existing account(s) to the default church", movedUsers);
     }
 }

@@ -16,7 +16,7 @@ using Xunit;
 namespace ChurchManagement.Tests;
 
 // A church asks for another plan; the platform administrator approves or declines.
-public class PlanChangeRequestTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class PlanChangeRequestTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private sealed class FakeUser(Guid? id) : ICurrentUser
     {
@@ -25,7 +25,7 @@ public class PlanChangeRequestTests(SqlServerFixture fx) : IClassFixture<SqlServ
         public bool IsInRole(string role) => false;
     }
 
-    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
 
     private static string Short() => Guid.NewGuid().ToString("N")[..8];
 

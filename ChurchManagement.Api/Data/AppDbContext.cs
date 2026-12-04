@@ -140,6 +140,27 @@ public class AppDbContext(
         }
         RecordMembershipStatusChanges(now, userId);
         StampTenant();
+        BumpRowVersions();
+    }
+
+    // SQL Server's `rowversion` column type updates itself on every write; Postgres has no equivalent column
+    // type, so on this provider RowVersion is configured as a plain IsConcurrencyToken() byte[] and WE bump it
+    // here on every insert/update. EF still compares OriginalValue to what's stored and throws DbUpdateConcurrencyException
+    // (-> 409, same as before) if someone else saved first. The wire format (base64 byte[]) is unchanged, so
+    // ConcurrencyExtensions and every DTO/web call stay exactly as they are.
+    private void BumpRowVersions()
+    {
+        foreach (var entry in ChangeTracker.Entries<BaseEntity>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+                entry.Entity.RowVersion = Guid.NewGuid().ToByteArray();
+        }
+
+        foreach (var entry in ChangeTracker.Entries<RefreshToken>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+                entry.Entity.RowVersion = Guid.NewGuid().ToByteArray();
+        }
     }
 
     // Every new row of a church gets that church's id, and the id can never be changed afterwards.

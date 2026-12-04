@@ -6,12 +6,12 @@ using Xunit;
 namespace ChurchManagement.Tests;
 
 // A signed access token must stop working soon after an administrator deactivates the account.
-public class AccountStatusTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class AccountStatusTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     [SkippableFact]
     public async Task A_deactivated_account_is_refused_and_forgetting_makes_it_immediate()
     {
-        Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+        Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
 
         var email = $"status-{Guid.NewGuid():N}@example.test";
         var user = new ApplicationUser
@@ -44,7 +44,7 @@ public class AccountStatusTests(SqlServerFixture fx) : IClassFixture<SqlServerFi
     [SkippableFact]
     public async Task An_unknown_account_is_not_active()
     {
-        Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+        Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
 
         using var cache = new MemoryCache(new MemoryCacheOptions());
         await using var db = fx.Db(null);

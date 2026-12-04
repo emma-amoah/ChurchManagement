@@ -8,7 +8,7 @@ using Xunit;
 
 namespace ChurchManagement.Tests;
 
-public class ChurchRoleTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class ChurchRoleTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private ChurchRoleService For(Guid church)
     {

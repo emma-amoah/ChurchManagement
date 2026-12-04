@@ -8,7 +8,7 @@ using Xunit;
 namespace ChurchManagement.Tests;
 
 // A ministry is open to see; a special group only to its current members and to Admin and Pastor.
-public class SpecialGroupTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class SpecialGroupTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private sealed class NoNames : IUserNameLookup
     {
@@ -23,7 +23,7 @@ public class SpecialGroupTests(SqlServerFixture fx) : IClassFixture<SqlServerFix
         public bool IsInRole(string role) => roles.Contains(role);
     }
 
-    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
 
     private static string Tag() => Guid.NewGuid().ToString("N")[..8];
 

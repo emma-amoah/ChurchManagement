@@ -13,7 +13,7 @@ public class SmsBroadcastConfiguration : IEntityTypeConfiguration<SmsBroadcast>
         b.Property(x => x.AudienceLabel).IsRequired().HasMaxLength(200);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.SenderId).IsRequired().HasMaxLength(11);
-        b.Property(x => x.RowVersion).IsRowVersion();
+        b.Property(x => x.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.HasIndex(x => x.CreatedAt);
     }
@@ -31,7 +31,7 @@ public class SmsRecipientConfiguration : IEntityTypeConfiguration<SmsRecipient>
         b.Property(x => x.ProviderMessageId).HasMaxLength(100);
         b.Property(x => x.Error).HasMaxLength(500);
         b.Property(x => x.Segments).HasDefaultValue(1); // rows from before this column count as one text each
-        b.Property(x => x.RowVersion).IsRowVersion();
+        b.Property(x => x.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.HasOne(x => x.Broadcast).WithMany(x => x.Recipients).HasForeignKey(x => x.BroadcastId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Restrict);
@@ -48,11 +48,11 @@ public class SmsCreditEntryConfiguration : IEntityTypeConfiguration<SmsCreditEnt
         b.Property(e => e.Kind).HasConversion<string>().HasMaxLength(15);
         b.Property(e => e.Reference).HasMaxLength(100);
         b.Property(e => e.Note).HasMaxLength(200);
-        b.Property(e => e.RowVersion).IsRowVersion();
+        b.Property(e => e.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.HasIndex(e => new { e.TenantId, e.CreatedAt });
         // The same payment or broadcast can never be recorded twice for a church
-        b.HasIndex(e => new { e.TenantId, e.Reference }).IsUnique().HasFilter("[Reference] IS NOT NULL AND [IsDeleted] = 0");
+        b.HasIndex(e => new { e.TenantId, e.Reference }).IsUnique().HasFilter("\"Reference\" IS NOT NULL AND \"IsDeleted\" = false");
     }
 }
 
@@ -64,10 +64,10 @@ public class SmsPurchaseConfiguration : IEntityTypeConfiguration<SmsPurchase>
         b.Property(x => x.Reference).IsRequired().HasMaxLength(100);
         b.Property(x => x.PackId).IsRequired().HasMaxLength(20);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
-        b.Property(x => x.RowVersion).IsRowVersion();
+        b.Property(x => x.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.HasIndex(x => new { x.TenantId, x.CreatedAt });
         // Paystack's payment is matched back to the purchase by this reference
-        b.HasIndex(x => x.Reference).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(x => x.Reference).IsUnique().HasFilter("\"IsDeleted\" = false");
     }
 }

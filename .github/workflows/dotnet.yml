@@ -14,18 +14,23 @@ jobs:
 
     runs-on: ubuntu-latest
 
-    # A throwaway SQL Server for the database tests. The password exists only inside this CI run and protects nothing.
+    # A throwaway Postgres for the database tests. The password exists only inside this CI run and protects nothing.
+    # Postgres copy of Overseer: the production repo's workflow still uses a SQL Server container.
     services:
-      sqlserver:
-        image: mcr.microsoft.com/mssql/server:2022-latest
+      postgres:
+        image: postgres:17
         env:
-          ACCEPT_EULA: "Y"
-          MSSQL_SA_PASSWORD: "Ci-only_Passw0rd!"
+          POSTGRES_PASSWORD: "Ci-only_Passw0rd!"
         ports:
-          - 1433:1433
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     env:
-      TEST_SQL_CONNECTION: "Server=localhost,1433;User Id=sa;Password=Ci-only_Passw0rd!;TrustServerCertificate=True;Encrypt=False"
+      TEST_PGSQL_CONNECTION: "Host=localhost;Port=5432;Username=postgres;Password=Ci-only_Passw0rd!"
 
     steps:
     - uses: actions/checkout@v4

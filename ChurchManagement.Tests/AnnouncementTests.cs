@@ -7,7 +7,7 @@ using Xunit;
 namespace ChurchManagement.Tests;
 
 // Who sees which announcements: members only the current ones, Admin and Pastor also the expired.
-public class AnnouncementTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class AnnouncementTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private sealed class NoNames : IUserNameLookup
     {
@@ -28,7 +28,7 @@ public class AnnouncementTests(SqlServerFixture fx) : IClassFixture<SqlServerFix
         public bool IsInRole(string role) => false;
     }
 
-    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
 

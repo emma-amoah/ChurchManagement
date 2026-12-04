@@ -12,7 +12,7 @@ using Xunit;
 namespace ChurchManagement.Tests;
 
 // The bell: each account sees, counts and clears only its own notifications.
-public class NotificationTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class NotificationTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private sealed class FakeUser(Guid? id) : ICurrentUser
     {
@@ -27,7 +27,7 @@ public class NotificationTests(SqlServerFixture fx) : IClassFixture<SqlServerFix
             Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
     }
 
-    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
 
     private NotificationService As(Guid church, Guid? user, IPushQueue? pushQueue = null)
     {
@@ -132,7 +132,7 @@ public class NotificationTests(SqlServerFixture fx) : IClassFixture<SqlServerFix
     }
 }
 
-public class PushHandOffTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class PushHandOffTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private sealed class Recording : IPushQueue
     {
@@ -158,7 +158,7 @@ public class PushHandOffTests(SqlServerFixture fx) : IClassFixture<SqlServerFixt
     [SkippableFact]
     public async Task A_notification_also_queues_a_push_alert_and_money_details_stay_off_the_lock_screen()
     {
-        Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+        Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
         var queue = new Recording();
         var user = Guid.NewGuid();
 

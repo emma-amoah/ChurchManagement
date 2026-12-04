@@ -11,8 +11,8 @@ public class GivingTypeConfiguration : IEntityTypeConfiguration<GivingType>
         b.ToTable("GivingTypes");
         b.Property(t => t.Name).IsRequired().HasMaxLength(80);
         b.Property(t => t.Description).HasMaxLength(300);
-        b.Property(t => t.RowVersion).IsRowVersion();
-        b.HasIndex(t => new { t.TenantId, t.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.Property(t => t.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
+        b.HasIndex(t => new { t.TenantId, t.Name }).IsUnique().HasFilter("\"IsDeleted\" = false");
     }
 }
 
@@ -22,10 +22,10 @@ public class GivingBatchConfiguration : IEntityTypeConfiguration<GivingBatch>
     {
         b.ToTable("GivingBatches");
         b.Property(x => x.Description).HasMaxLength(200);
-        b.Property(x => x.DeclaredTotal).HasColumnType("decimal(18,2)");
+        b.Property(x => x.DeclaredTotal).HasColumnType("numeric(18,2)");
         b.Property(x => x.BankedReference).HasMaxLength(60);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
-        b.Property(x => x.RowVersion).IsRowVersion();
+        b.Property(x => x.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.HasOne(x => x.Gathering).WithMany().HasForeignKey(x => x.GatheringId).OnDelete(DeleteBehavior.Restrict);
 
@@ -39,12 +39,12 @@ public class GivingRecordConfiguration : IEntityTypeConfiguration<GivingRecord>
     public void Configure(EntityTypeBuilder<GivingRecord> b)
     {
         b.ToTable("GivingRecords");
-        b.Property(x => x.Amount).HasColumnType("decimal(18,2)");
+        b.Property(x => x.Amount).HasColumnType("numeric(18,2)");
         b.Property(x => x.Method).HasConversion<string>().HasMaxLength(15);
         b.Property(x => x.Reference).HasMaxLength(60);
         b.Property(x => x.Notes).HasMaxLength(300);
         b.Property(x => x.VoidReason).HasMaxLength(300);
-        b.Property(x => x.RowVersion).IsRowVersion();
+        b.Property(x => x.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.ToTable(t => t.HasCheckConstraint("CK_GivingRecords_Amount_Positive", "[Amount] > 0"));
 
@@ -63,13 +63,13 @@ public class GiftClaimConfiguration : IEntityTypeConfiguration<GiftClaim>
     public void Configure(EntityTypeBuilder<GiftClaim> b)
     {
         b.ToTable("GiftClaims");
-        b.Property(x => x.Amount).HasColumnType("decimal(18,2)");
+        b.Property(x => x.Amount).HasColumnType("numeric(18,2)");
         b.Property(x => x.TransactionId).IsRequired().HasMaxLength(30);
         b.Property(x => x.Note).HasMaxLength(200);
         b.Property(x => x.Network).HasMaxLength(12);
         b.Property(x => x.RejectReason).HasMaxLength(300);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
-        b.Property(x => x.RowVersion).IsRowVersion();
+        b.Property(x => x.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.ToTable(t => t.HasCheckConstraint("CK_GiftClaims_Amount_Positive", "[Amount] > 0"));
 
@@ -78,7 +78,7 @@ public class GiftClaimConfiguration : IEntityTypeConfiguration<GiftClaim>
         b.HasOne(x => x.GivingRecord).WithMany().HasForeignKey(x => x.GivingRecordId).OnDelete(DeleteBehavior.Restrict);
 
         // The same provider transaction can only be claimed once per church
-        b.HasIndex(x => new { x.TenantId, x.TransactionId }).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(x => new { x.TenantId, x.TransactionId }).IsUnique().HasFilter("\"IsDeleted\" = false");
         b.HasIndex(x => new { x.Status, x.CreatedAt });
         b.HasIndex(x => new { x.MemberId, x.CreatedAt });
         b.HasIndex(x => x.GivingTypeId);

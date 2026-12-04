@@ -26,10 +26,10 @@ public class ChurchRoleConfiguration : IEntityTypeConfiguration<ChurchRole>
         b.Property(r => r.Name).IsRequired().HasMaxLength(60);
         b.Property(r => r.Description).HasMaxLength(200);
         b.Property(r => r.Permissions).IsRequired().HasMaxLength(1000);
-        b.Property(r => r.RowVersion).IsRowVersion();
+        b.Property(r => r.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         // Two roles in one church cannot share a name
-        b.HasIndex(r => new { r.TenantId, r.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
+        b.HasIndex(r => new { r.TenantId, r.Name }).IsUnique().HasFilter("\"IsDeleted\" = false");
     }
 }
 
@@ -43,7 +43,7 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
         b.Property(t => t.TokenHash).IsRequired().HasMaxLength(64).IsUnicode(false);
         b.Property(t => t.ReplacedByTokenHash).HasMaxLength(64).IsUnicode(false);
         b.Property(t => t.CreatedByIp).HasMaxLength(45).IsUnicode(false);
-        b.Property(t => t.RowVersion).IsRowVersion();
+        b.Property(t => t.RowVersion).IsConcurrencyToken(); // Postgres: bumped manually in AppDbContext.BumpRowVersions()
 
         b.HasIndex(t => t.TokenHash).IsUnique();
         b.HasIndex(t => new { t.UserId, t.RevokedAt });

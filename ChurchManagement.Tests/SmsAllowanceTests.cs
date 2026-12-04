@@ -10,11 +10,11 @@ using Xunit;
 namespace ChurchManagement.Tests;
 
 // Which sender ID a church's texts go out under, and how much of the monthly limit is used.
-public class SmsAllowanceTests(SqlServerFixture fx) : IClassFixture<SqlServerFixture>
+public class SmsAllowanceTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 {
     private const string DefaultSender = "OVERSEER";
 
-    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_SQL_CONNECTION to run the database tests.");
+    private void NeedDatabase() => Skip.IfNot(fx.Available, "Set TEST_PGSQL_CONNECTION to run the database tests.");
 
     private static string Short() => Guid.NewGuid().ToString("N")[..8];
 
