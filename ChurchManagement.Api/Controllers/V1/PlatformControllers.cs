@@ -15,7 +15,7 @@ namespace ChurchManagement.Api.Controllers.V1;
 [Route("api/v{version:apiVersion}/platform")]
 [Authorize(Policy = Policies.PlatformAdmin)]
 [Produces("application/json")]
-public class PlatformController(IPlatformService platform, IPlatformSmsService sms, ISmsWalletService wallet) : ControllerBase
+public class PlatformController(IPlatformService platform, IPlatformSmsService sms, ISmsWalletService wallet, IPlanRequestService planRequests) : ControllerBase
 {
     [HttpGet("summary")]
     public async Task<ActionResult<PlatformSummaryDto>> Summary(CancellationToken ct) => Ok(await platform.SummaryAsync(ct));
@@ -46,6 +46,40 @@ public class PlatformController(IPlatformService platform, IPlatformSmsService s
     [HttpPut("plans/{id:guid}")]
     public async Task<ActionResult<PlanDto>> UpdatePlan(Guid id, PlanRequest request, CancellationToken ct) =>
         Ok(await platform.UpdatePlanAsync(id, request, ct));
+
+    // Only a plan with no church on it
+    [HttpDelete("plans/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeletePlan(Guid id, CancellationToken ct)
+    {
+        await platform.DeletePlanAsync(id, ct);
+        return NoContent();
+    }
+
+    // ----- churches asking to change plan -----
+
+    [HttpGet("plan-requests")]
+    public async Task<ActionResult<IReadOnlyList<PlanRequestDto>>> PlanRequests([FromQuery] bool pending, CancellationToken ct) =>
+        Ok(await planRequests.ListAsync(pending, ct));
+
+    [HttpPost("plan-requests/{id:guid}/approve")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ApprovePlanRequest(Guid id, CancellationToken ct)
+    {
+        await planRequests.ApproveAsync(id, ct);
+        return NoContent();
+    }
+
+    [HttpPost("plan-requests/{id:guid}/decline")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeclinePlanRequest(Guid id, DeclinePlanRequest request, CancellationToken ct)
+    {
+        await planRequests.DeclineAsync(id, request.Reason, ct);
+        return NoContent();
+    }
 
     // ----- churches -----
 

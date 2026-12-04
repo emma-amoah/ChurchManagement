@@ -157,6 +157,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<NotificationService>();
         services.AddScoped<INotificationService>(sp => sp.GetRequiredService<NotificationService>());
         services.AddScoped<INotificationPublisher>(sp => sp.GetRequiredService<NotificationService>());
+        services.AddScoped<IChurchNotifier>(sp => sp.GetRequiredService<NotificationService>());
         services.AddScoped<IGivingService, GivingService>();
         services.AddScoped<IGiftClaimService, GiftClaimService>();
         services.AddScoped<ITreasurerDeskService, TreasurerDeskService>();
@@ -186,6 +187,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<IPlatformService, PlatformService>();
+        services.AddScoped<IPlanRequestService, PlanRequestService>();
         services.AddScoped<ISignupService, SignupService>();
         services.AddScoped<IActivityLogService, ActivityLogService>();
         return services;

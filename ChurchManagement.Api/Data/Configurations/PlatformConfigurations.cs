@@ -19,6 +19,23 @@ public class PlanConfiguration : IEntityTypeConfiguration<Plan>
     }
 }
 
+public class PlanChangeRequestConfiguration : IEntityTypeConfiguration<PlanChangeRequest>
+{
+    public void Configure(EntityTypeBuilder<PlanChangeRequest> b)
+    {
+        b.ToTable("PlanChangeRequests");
+        b.Property(r => r.FromPlanName).HasMaxLength(60).IsRequired();
+        b.Property(r => r.PlanName).HasMaxLength(60).IsRequired();
+        b.Property(r => r.Status).HasConversion<string>().HasMaxLength(10);
+        b.Property(r => r.DecisionNote).HasMaxLength(300);
+        // A church has one waiting request at most
+        b.HasIndex(r => r.TenantId).IsUnique().HasFilter("[Status] = 'Pending' AND [IsDeleted] = 0");
+        b.HasIndex(r => new { r.Status, r.CreatedAt });
+        b.HasOne<Tenant>().WithMany().HasForeignKey(r => r.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Plan>().WithMany().HasForeignKey(r => r.PlanId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public class PlatformSettingConfiguration : IEntityTypeConfiguration<PlatformSetting>
 {
     public void Configure(EntityTypeBuilder<PlatformSetting> b)

@@ -82,7 +82,7 @@ public class EntitlementService(AppDbContext db, IMemoryCache cache, TimeProvide
     public async Task RequireBrandingAsync(CancellationToken ct)
     {
         if (!(await GetAsync(ct)).AllowCustomBranding)
-            throw new PlanLimitException("Your church's own name and logo are part of the Premium plan. Contact Overseer to upgrade.");
+            throw new PlanLimitException("Your church's own name and logo are part of the Pro plan. Contact Overseer to upgrade.");
     }
 
     public async Task RequireMessagingAsync(CancellationToken ct)

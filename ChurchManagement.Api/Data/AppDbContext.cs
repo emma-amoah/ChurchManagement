@@ -40,6 +40,7 @@ public class AppDbContext(
     public DbSet<ChurchRole> ChurchRoles => Set<ChurchRole>();
     public DbSet<ChurchProfile> ChurchProfiles => Set<ChurchProfile>();
     public DbSet<Plan> Plans => Set<Plan>();
+    public DbSet<PlanChangeRequest> PlanChangeRequests => Set<PlanChangeRequest>();
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantPayment> TenantPayments => Set<TenantPayment>();
