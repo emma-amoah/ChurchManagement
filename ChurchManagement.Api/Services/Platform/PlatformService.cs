@@ -135,10 +135,13 @@ public class PlatformService(
         p.Description = string.IsNullOrWhiteSpace(r.Description) ? null : r.Description.Trim();
         p.MonthlyPrice = r.MonthlyPrice;
         p.YearlyPrice = r.YearlyPrice;
+        p.IntroPrice = r.IntroPrice;
+        p.IntroMonths = r.IntroPrice is null ? null : r.IntroMonths;
         p.MaxMembers = r.MaxMembers;
         p.MaxUsers = r.MaxUsers;
         p.AllowMessaging = r.AllowMessaging;
         p.AllowCustomBranding = r.AllowCustomBranding;
+        p.AllowCustomRoles = r.AllowCustomRoles;
         p.AllowCustomSenderId = r.AllowCustomSenderId;
         p.MonthlySmsLimit = r.MonthlySmsLimit;
         p.IsActive = r.IsActive;
@@ -386,8 +389,12 @@ public class PlatformService(
         var t = await db.Tenants.AsNoTracking().Include(x => x.Plan).Include(x => x.Payments)
                     .FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Church not found.");
         var item = ToListItem(t, SubscriptionRules.Effective(t, Now));
+        var paidMonths = PlanPricing.MonthsPaid(t.Payments);
         return new TenantDto
         {
+            PaidMonths = paidMonths,
+            NextMonthlyPrice = PlanPricing.PriceForPaidMonth(t.Plan, paidMonths + 1),
+            IntroMonthsLeft = PlanPricing.IntroMonthsLeft(t.Plan, paidMonths),
             Id = item.Id, Name = item.Name, Code = item.Code, PlanCode = item.PlanCode, PlanName = item.PlanName,
             BillingCycle = item.BillingCycle, Status = item.Status, EffectiveStatus = item.EffectiveStatus,
             CurrentPeriodEnd = item.CurrentPeriodEnd, TrialEndsAt = item.TrialEndsAt, ContactName = item.ContactName,
@@ -428,8 +435,8 @@ public class PlatformService(
     private static PlanDto ToDto(Plan p, int churches) => new()
     {
         Id = p.Id, Code = p.Code, Name = p.Name, Description = p.Description, MonthlyPrice = p.MonthlyPrice,
-        YearlyPrice = p.YearlyPrice, Currency = p.Currency, MaxMembers = p.MaxMembers, MaxUsers = p.MaxUsers,
-        AllowMessaging = p.AllowMessaging, AllowCustomBranding = p.AllowCustomBranding, IsActive = p.IsActive,
+        YearlyPrice = p.YearlyPrice, IntroPrice = p.IntroPrice, IntroMonths = p.IntroMonths, Currency = p.Currency, MaxMembers = p.MaxMembers, MaxUsers = p.MaxUsers,
+        AllowMessaging = p.AllowMessaging, AllowCustomBranding = p.AllowCustomBranding, AllowCustomRoles = p.AllowCustomRoles, IsActive = p.IsActive,
         AllowCustomSenderId = p.AllowCustomSenderId, MonthlySmsLimit = p.MonthlySmsLimit,
         SortOrder = p.SortOrder, ChurchCount = churches
     };

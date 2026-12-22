@@ -60,7 +60,7 @@ public class PlanRequestService(
             {
                 Members = await db.Members.CountAsync(ct),
                 MaxMembers = current?.MaxMembers,
-                Users = await db.Users.CountAsync(u => u.TenantId == church.Id, ct),
+                Users = await StaffAccounts.CountAsync(db, church.Id, ct),
                 MaxUsers = current?.MaxUsers,
                 AllowMessaging = current?.AllowMessaging ?? true,
                 TextsThisMonth = allowance.UsedThisMonth,
@@ -192,8 +192,8 @@ public class PlanRequestService(
         }
         if (plan.MaxUsers is { } maxUsers)
         {
-            var users = await db.Users.CountAsync(u => u.TenantId == churchId, ct);
-            if (users > maxUsers) warnings.Add($"{users} user accounts, but {plan.Name} allows {maxUsers}.");
+            var users = await StaffAccounts.CountAsync(db, churchId, ct);
+            if (users > maxUsers) warnings.Add($"{users} staff accounts, but {plan.Name} allows {maxUsers}.");
         }
         return warnings;
     }

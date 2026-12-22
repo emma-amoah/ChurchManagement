@@ -188,11 +188,12 @@ public class SignupService(
         {
             Code = SignupRules.TrialPlanCode,
             Name = "Free trial",
-            Description = "Everything to try Overseer for three weeks, with a few free texts.",
+            Description = "Everything to try Overseer for a month, with a few free texts.",
             MaxMembers = 300,
             MaxUsers = 5,
             AllowMessaging = true,
             AllowCustomBranding = false,
+            AllowCustomRoles = true,
             AllowCustomSenderId = false,
             MonthlySmsLimit = SignupRules.TrialSmsAllowance,
             IsActive = false,

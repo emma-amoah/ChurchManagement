@@ -84,18 +84,21 @@ public class PublicPlanDto
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
     public decimal MonthlyPrice { get; set; }
+    public decimal? IntroPrice { get; set; }
+    public int? IntroMonths { get; set; }
     public string Currency { get; set; } = "GHS";
     public int? MaxMembers { get; set; }
     public int? MaxUsers { get; set; }
     public bool AllowMessaging { get; set; }
     public bool AllowCustomBranding { get; set; }
+    public bool AllowCustomRoles { get; set; }
     public bool AllowCustomSenderId { get; set; }
     public int? MonthlySmsLimit { get; set; }
 
     public static PublicPlanDto From(Plan p) => new()
     {
-        Code = p.Code, Name = p.Name, Description = p.Description, MonthlyPrice = p.MonthlyPrice, Currency = p.Currency,
+        Code = p.Code, Name = p.Name, Description = p.Description, MonthlyPrice = p.MonthlyPrice, IntroPrice = p.IntroPrice, IntroMonths = p.IntroMonths, Currency = p.Currency,
         MaxMembers = p.MaxMembers, MaxUsers = p.MaxUsers, AllowMessaging = p.AllowMessaging,
-        AllowCustomBranding = p.AllowCustomBranding, AllowCustomSenderId = p.AllowCustomSenderId, MonthlySmsLimit = p.MonthlySmsLimit
+        AllowCustomBranding = p.AllowCustomBranding, AllowCustomRoles = p.AllowCustomRoles, AllowCustomSenderId = p.AllowCustomSenderId, MonthlySmsLimit = p.MonthlySmsLimit
     };
 }

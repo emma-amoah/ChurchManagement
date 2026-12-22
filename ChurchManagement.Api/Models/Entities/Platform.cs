@@ -16,6 +16,11 @@ public class Plan : BaseEntity
     public string? Description { get; set; }
     public decimal MonthlyPrice { get; set; }
     public decimal YearlyPrice { get; set; }
+
+    // A lower price for a church's first paid months (for example GH₵150 for 6 months, then MonthlyPrice). null = no intro price.
+    public decimal? IntroPrice { get; set; }
+    public int? IntroMonths { get; set; }
+
     public string Currency { get; set; } = "GHS";
 
     // What the plan includes. null = no limit.
@@ -23,6 +28,9 @@ public class Plan : BaseEntity
     public int? MaxUsers { get; set; }
     public bool AllowMessaging { get; set; } = true;
     public bool AllowCustomBranding { get; set; }
+
+    // Whether the church can make its own roles on top of the built-in ones (Admin, Pastor, Treasurer, Secretary, Member)
+    public bool AllowCustomRoles { get; set; }
 
     // Texting: every church can send from the platform's default sender ID. Churches on a plan with this switched on
     // can have their own sender ID (set by the platform administrator once the SMS provider has approved it).
@@ -75,6 +83,9 @@ public class Tenant : BaseEntity
 
     // Prepaid text credit (message parts) used once the plan's monthly texts are gone. Every change has a line in SmsCreditEntry.
     public int SmsCredits { get; set; }
+
+    // How many trial-ending reminders have been emailed (0, 1 or 2), so each goes out once
+    public int TrialRemindersSent { get; set; }
 
     public bool IsDefault { get; set; }
 

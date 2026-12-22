@@ -7,7 +7,7 @@ namespace ChurchManagement.Api.Services.Platform;
 // The rules of self sign-up that need no database
 public static class SignupRules
 {
-    public const int TrialDays = 21;
+    public const int TrialDays = 30;
     public const int TrialSmsAllowance = 20;
     public const string TrialPlanCode = "trial";
 
@@ -61,6 +61,7 @@ public static class SignupRules
     {
         tenant.Status = TenantStatus.Trial;
         tenant.TrialEndsAt = now.AddDays(TrialDays);
+        tenant.TrialRemindersSent = 0;
         tenant.CurrentPeriodEnd = null;
     }
 }
