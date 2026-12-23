@@ -18,6 +18,7 @@ public interface IEntitlementService
 
     Task RequireBrandingAsync(CancellationToken ct);
     Task RequireMessagingAsync(CancellationToken ct);
+    Task RequireCustomRolesAsync(CancellationToken ct);
     Task RequireMemberRoomAsync(CancellationToken ct);
     Task RequireUserRoomAsync(CancellationToken ct);
 
@@ -62,6 +63,7 @@ public class EntitlementService(AppDbContext db, IMemoryCache cache, TimeProvide
                 ReadOnly = SubscriptionRules.IsReadOnly(effective),
                 AllowMessaging = tenant.Plan.AllowMessaging,
                 AllowCustomBranding = tenant.Plan.AllowCustomBranding,
+                AllowCustomRoles = tenant.Plan.AllowCustomRoles,
                 MaxMembers = tenant.Plan.MaxMembers,
                 MaxUsers = tenant.Plan.MaxUsers
             };
@@ -82,7 +84,13 @@ public class EntitlementService(AppDbContext db, IMemoryCache cache, TimeProvide
     public async Task RequireBrandingAsync(CancellationToken ct)
     {
         if (!(await GetAsync(ct)).AllowCustomBranding)
-            throw new PlanLimitException("Your church's own name and logo are part of the Pro plan. Contact Overseer to upgrade.");
+            throw new PlanLimitException("Your church's own name and logo are part of the Premium plan. Contact Overseer to upgrade.");
+    }
+
+    public async Task RequireCustomRolesAsync(CancellationToken ct)
+    {
+        if (!(await GetAsync(ct)).AllowCustomRoles)
+            throw new PlanLimitException("Making your own roles is part of the Basic and Premium plans. Contact Overseer to upgrade.");
     }
 
     public async Task RequireMessagingAsync(CancellationToken ct)
@@ -102,23 +110,19 @@ public class EntitlementService(AppDbContext db, IMemoryCache cache, TimeProvide
     {
         var e = await GetAsync(ct);
         if (e.MaxUsers is { } max && await CountUsersAsync(ct) >= max)
-            throw new PlanLimitException($"Your plan allows up to {max} user accounts. Contact Overseer to upgrade.");
+            throw new PlanLimitException($"Your plan allows up to {max} staff accounts (members who only sign in to give or read do not count). Contact Overseer to upgrade.");
     }
 
     public void Invalidate() => Interlocked.Increment(ref _generation);
 
-    // Only this church's accounts (the platform account has no church)
-    private Task<int> CountUsersAsync(CancellationToken ct)
-    {
-        var churchId = tenantContext.TenantId;
-        return db.Users.CountAsync(u => u.TenantId == churchId, ct);
-    }
+    // Only this church's staff accounts: plain Member accounts do not count (the platform account has no church)
+    private Task<int> CountUsersAsync(CancellationToken ct) => StaffAccounts.CountAsync(db, tenantContext.TenantId, ct);
 
     private static EntitlementsDto Copy(EntitlementsDto e) => new()
     {
         PlanCode = e.PlanCode, PlanName = e.PlanName, ChurchName = e.ChurchName, Status = e.Status,
         CurrentPeriodEnd = e.CurrentPeriodEnd, TrialEndsAt = e.TrialEndsAt, GraceEndsAt = e.GraceEndsAt,
-        ReadOnly = e.ReadOnly, AllowMessaging = e.AllowMessaging, AllowCustomBranding = e.AllowCustomBranding,
+        ReadOnly = e.ReadOnly, AllowMessaging = e.AllowMessaging, AllowCustomBranding = e.AllowCustomBranding, AllowCustomRoles = e.AllowCustomRoles,
         MaxMembers = e.MaxMembers, MaxUsers = e.MaxUsers
     };
 }

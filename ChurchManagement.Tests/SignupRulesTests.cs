@@ -40,7 +40,7 @@ public class SignupRulesTests
     public void An_ordinary_code_is_accepted() => Assert.Null(SignupRules.CodeProblem("christ-temple"));
 
     [Fact]
-    public void The_trial_starts_when_the_email_is_confirmed_and_runs_three_weeks()
+    public void The_trial_starts_when_the_email_is_confirmed_and_runs_a_month()
     {
         var now = new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc);
         var church = new Tenant { Status = TenantStatus.Unverified };
@@ -50,9 +50,9 @@ public class SignupRulesTests
 
         SignupRules.StartTrial(church, now);
         Assert.Equal(TenantStatus.Trial, church.Status);
-        Assert.Equal(now.AddDays(21), church.TrialEndsAt);
-        Assert.Equal(SubscriptionRules.Trial, SubscriptionRules.Effective(church, now.AddDays(20)));
-        Assert.Equal(SubscriptionRules.Expired, SubscriptionRules.Effective(church, now.AddDays(22)));
+        Assert.Equal(now.AddDays(30), church.TrialEndsAt);
+        Assert.Equal(SubscriptionRules.Trial, SubscriptionRules.Effective(church, now.AddDays(29)));
+        Assert.Equal(SubscriptionRules.Expired, SubscriptionRules.Effective(church, now.AddDays(31)));
     }
 }
 
@@ -63,7 +63,7 @@ public class PlansOnOfferTests
     [Fact]
     public void Only_active_priced_plans_other_than_the_trial_are_shown()
     {
-        Assert.True(SignupRules.IsForSale(P("starter", 150)));
+        Assert.True(SignupRules.IsForSale(P("starter", 200)));
         Assert.False(SignupRules.IsForSale(P("basic", 0)));          // not priced yet
         Assert.False(SignupRules.IsForSale(P("old", 100, active: false)));
         Assert.False(SignupRules.IsForSale(P("trial", 100)));        // the hidden trial plan

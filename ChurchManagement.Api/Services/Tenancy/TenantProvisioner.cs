@@ -94,6 +94,7 @@ public class TenantProvisioner(IServiceScopeFactory scopes, ILogger<TenantProvis
         [Roles.Admin] = "Looks after the church's account: people, money, messages and who can do what.",
         [Roles.Pastor] = "Cares for the congregation: members, attendance, events, announcements and private notes.",
         [Roles.Treasurer] = "Records and confirms giving and sees the money reports.",
+        [Roles.Secretary] = "Keeps the church's records and notices: members, households, attendance, events, announcements and texts.",
         [Roles.Member] = "A member of the church with a sign-in. Sees their own giving, events and announcements."
     };
 

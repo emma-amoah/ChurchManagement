@@ -12,11 +12,14 @@ public class PlanDto
     public string? Description { get; set; }
     public decimal MonthlyPrice { get; set; }
     public decimal YearlyPrice { get; set; }
+    public decimal? IntroPrice { get; set; }
+    public int? IntroMonths { get; set; }
     public string Currency { get; set; } = "GHS";
     public int? MaxMembers { get; set; }
     public int? MaxUsers { get; set; }
     public bool AllowMessaging { get; set; }
     public bool AllowCustomBranding { get; set; }
+    public bool AllowCustomRoles { get; set; }
     public bool AllowCustomSenderId { get; set; }
     public int? MonthlySmsLimit { get; set; }
     public bool IsActive { get; set; }
@@ -38,11 +41,14 @@ public class PlanRequest
 
     [Range(0, 10_000_000)] public decimal MonthlyPrice { get; set; }
     [Range(0, 100_000_000)] public decimal YearlyPrice { get; set; }
+    [Range(0, 10_000_000)] public decimal? IntroPrice { get; set; }
+    [Range(1, 60)] public int? IntroMonths { get; set; }
 
     [Range(1, 1_000_000)] public int? MaxMembers { get; set; }
     [Range(1, 100_000)] public int? MaxUsers { get; set; }
     public bool AllowMessaging { get; set; } = true;
     public bool AllowCustomBranding { get; set; }
+    public bool AllowCustomRoles { get; set; }
     public bool AllowCustomSenderId { get; set; }
     [Range(1, 10_000_000)] public int? MonthlySmsLimit { get; set; }
     public bool IsActive { get; set; } = true;
@@ -101,6 +107,10 @@ public class TenantDto : TenantListItemDto
     public int SmsUsedThisMonth { get; set; }
     // Prepaid text credit the church has left
     public int SmsCredits { get; set; }
+    // What the next monthly payment should be, and how the intro price is going (PaidMonths counts monthly payments so far)
+    public decimal NextMonthlyPrice { get; set; }
+    public int PaidMonths { get; set; }
+    public int IntroMonthsLeft { get; set; }
     public IReadOnlyList<PaymentDto> Payments { get; set; } = [];
 }
 
@@ -254,6 +264,7 @@ public class EntitlementsDto
     public bool ReadOnly { get; set; }
     public bool AllowMessaging { get; set; } = true;
     public bool AllowCustomBranding { get; set; } = true;
+    public bool AllowCustomRoles { get; set; } = true;
     public int? MaxMembers { get; set; }
     public int? MaxUsers { get; set; }
     public int? MemberCount { get; set; }

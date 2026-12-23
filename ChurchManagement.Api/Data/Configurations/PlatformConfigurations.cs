@@ -15,6 +15,7 @@ public class PlanConfiguration : IEntityTypeConfiguration<Plan>
         b.Property(p => p.Currency).HasMaxLength(3).IsRequired();
         b.Property(p => p.MonthlyPrice).HasPrecision(18, 2);
         b.Property(p => p.YearlyPrice).HasPrecision(18, 2);
+        b.Property(p => p.IntroPrice).HasPrecision(18, 2);
         b.HasIndex(p => p.Code).IsUnique().HasFilter("[IsDeleted] = 0");
     }
 }

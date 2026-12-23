@@ -60,6 +60,12 @@ public static class Permissions
             AnnouncementsManage, MinistriesManage, ReportsView, ReportsAttendance, ChurchProfile, PastorNotesUse
         ],
         Roles.Treasurer => [MembersLookup, GivingManage, ReportsView],
+        // Keeps the church's records and notices; no money, no accounts, no private pastoral notes
+        Roles.Secretary =>
+        [
+            MembersView, MembersEdit, MembersLookup, HouseholdsManage, AttendanceManage, EventsManage,
+            AnnouncementsManage, MinistriesManage, ReportsAttendance, SmsSend
+        ],
         _ => []
     };
 

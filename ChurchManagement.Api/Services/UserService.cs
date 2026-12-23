@@ -121,12 +121,13 @@ public class UserService(
 
     public async Task<UserDto> CreateAsync(CreateUserRequest request, CancellationToken ct)
     {
-        await entitlements.RequireUserRoomAsync(ct);
         var email = request.Email.Trim();
         if (await userManager.FindByEmailAsync(email) is not null)
             throw new ConflictException("An account with this email already exists.");
 
         var chosen = await ResolveRoleAsync(request.Role, ct);
+        // Plain Member accounts are free of the plan's account limit; every other role is a staff account
+        if (chosen.Name != Roles.Member) await entitlements.RequireUserRoomAsync(ct);
         var user = new ApplicationUser
         {
             Id = Guid.CreateVersion7(),
@@ -160,6 +161,8 @@ public class UserService(
 
         var chosen = await ResolveRoleAsync(role, ct);
         var current = await userManager.GetRolesAsync(user);
+        // A member becoming staff takes up one of the plan's accounts
+        if (chosen.Name != Roles.Member && await WasMemberAsync(user, current, ct)) await entitlements.RequireUserRoomAsync(ct);
         if (current.Contains(Roles.Admin) && chosen.IdentityRole != Roles.Admin && await CountActiveAdminsAsync(ct) <= 1)
             throw new ConflictException("The last active administrator cannot be demoted.");
 
@@ -173,6 +176,13 @@ public class UserService(
         Audit($"Changed the role of {user.FullName} to {chosen.Name}", user);
 
         return ToDto(user, [chosen.IdentityRole], null, chosen.Name);
+    }
+
+    private async Task<bool> WasMemberAsync(ApplicationUser user, IList<string> identityRoles, CancellationToken ct)
+    {
+        if (user.ChurchRoleId is { } id)
+            return await db.ChurchRoles.AsNoTracking().AnyAsync(r => r.Id == id && r.IsSystem && r.Name == Roles.Member, ct);
+        return identityRoles.Contains(Roles.Member);
     }
 
     public async Task<UserDto> SetActiveAsync(Guid id, bool isActive, Guid actorId, CancellationToken ct)

@@ -1427,6 +1427,9 @@ namespace ChurchManagement.Api.Migrations
                     b.Property<bool>("AllowCustomBranding")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("AllowCustomRoles")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("AllowCustomSenderId")
                         .HasColumnType("bit");
 
@@ -1458,6 +1461,13 @@ namespace ChurchManagement.Api.Migrations
                     b.Property<string>("Description")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("IntroMonths")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("IntroPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -2099,6 +2109,9 @@ namespace ChurchManagement.Api.Migrations
 
                     b.Property<DateTime?>("TrialEndsAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("TrialRemindersSent")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");

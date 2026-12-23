@@ -180,6 +180,8 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<SmsDispatcher>();
         services.AddScoped<IUnverifiedChurchCleaner, UnverifiedChurchCleaner>();
         services.AddHostedService<UnverifiedChurchCleanupWorker>();
+        services.AddScoped<ITrialReminderService, TrialReminderService>();
+        services.AddHostedService<TrialReminderWorker>();
         services.AddScoped<IChurchProfileService, ChurchProfileService>();
         services.AddMemoryCache();
         services.AddScoped<ITenantContext, TenantContext>();

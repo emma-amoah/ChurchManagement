@@ -3,6 +3,7 @@ using ChurchManagement.Api.Dtos;
 using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Services;
+using ChurchManagement.Api.Services.Platform;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,7 +14,7 @@ namespace ChurchManagement.Api.Controllers.V1;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/roles")]
 [Produces("application/json")]
-public class RolesController(IChurchRoleService roles) : ControllerBase
+public class RolesController(IChurchRoleService roles, IEntitlementService entitlements) : ControllerBase
 {
     [HttpGet]
     [RequirePermission(Permissions.RolesManage, Permissions.UsersManage)]
@@ -32,6 +33,7 @@ public class RolesController(IChurchRoleService roles) : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<RoleDto>> Create(SaveRoleRequest request, CancellationToken ct)
     {
+        await entitlements.RequireCustomRolesAsync(ct);
         var created = await roles.CreateAsync(request, ct);
         return Created($"api/v1/roles/{created.Id}", created);
     }
