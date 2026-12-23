@@ -11,7 +11,7 @@ public enum TenantPaymentMethod { MobileMoney = 1, BankTransfer = 2, Cash = 3, C
 // A subscription plan: its price and what it includes. Edited by the platform administrator.
 public class Plan : BaseEntity
 {
-    public string Code { get; set; } = string.Empty;      // "basic", "premium"
+    public string Code { get; set; } = string.Empty;      // "starter", "standard", "premium"
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
     public decimal MonthlyPrice { get; set; }

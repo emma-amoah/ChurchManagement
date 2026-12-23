@@ -8,10 +8,10 @@ namespace ChurchManagement.Tests;
 public class PlanLineupTests
 {
     [Fact]
-    public void The_lineup_is_Starter_Basic_and_Premium_with_the_agreed_prices()
+    public void The_lineup_is_Starter_Standard_and_Premium_with_the_agreed_prices()
     {
         var plans = PlatformSeeder.Lineup();
-        Assert.Equal(["starter", "basic", "premium"], plans.Select(p => p.Code));
+        Assert.Equal(["starter", "standard", "premium"], plans.Select(p => p.Code));
 
         var starter = plans[0];
         Assert.Equal(150m, starter.IntroPrice);
@@ -48,9 +48,9 @@ public class PlanLineupTests
         Assert.Equal(200m, PlanPricing.PriceForPaidMonth(starter, 7));
         Assert.Equal(200m, PlanPricing.PriceForPaidMonth(starter, 30));
 
-        var basic = PlatformSeeder.Lineup()[1];
-        Assert.Equal(350m, PlanPricing.PriceForPaidMonth(basic, 1));
-        Assert.Equal(0, PlanPricing.IntroMonthsLeft(basic, 0));
+        var standard = PlatformSeeder.Lineup()[1];
+        Assert.Equal(350m, PlanPricing.PriceForPaidMonth(standard, 1));
+        Assert.Equal(0, PlanPricing.IntroMonthsLeft(standard, 0));
     }
 
     [Fact]
