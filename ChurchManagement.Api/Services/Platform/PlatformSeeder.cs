@@ -20,19 +20,19 @@ public static class PlatformSeeder
     }
 
     // The plans on offer. Added once, by code: after that the back office owns them, so its edits stay.
-    // Starter has the four built-in roles only; Basic and Premium also let a church make its own roles.
+    // Starter has the built-in roles only; Standard and Premium also let a church make its own roles.
     public static List<Plan> Lineup() =>
     [
         new Plan
         {
             Code = "starter", Name = "Starter", SortOrder = 10,
-            Description = "For small churches. GH₵150 a month for your first 6 months, then GH₵200 a month.",
+            Description = "For small churches. After your free first month: GH₵150 a month for 6 months, then GH₵200 a month.",
             MonthlyPrice = 200, IntroPrice = 150, IntroMonths = 6,
             MaxMembers = 150, MaxUsers = 4, AllowMessaging = true, MonthlySmsLimit = 200
         },
         new Plan
         {
-            Code = "basic", Name = "Basic", SortOrder = 11,
+            Code = "standard", Name = "Standard", SortOrder = 11,
             Description = "For growing churches: your own roles for ministry leaders and more people to look after.",
             MonthlyPrice = 350, MaxMembers = 600, MaxUsers = 12, AllowMessaging = true, AllowCustomRoles = true, MonthlySmsLimit = 600
         },
@@ -45,67 +45,24 @@ public static class PlatformSeeder
         }
     ];
 
-    private static void Apply(Plan to, Plan from)
-    {
-        to.Name = from.Name;
-        to.Description = from.Description;
-        to.MonthlyPrice = from.MonthlyPrice;
-        to.IntroPrice = from.IntroPrice;
-        to.IntroMonths = from.IntroMonths;
-        to.MaxMembers = from.MaxMembers;
-        to.MaxUsers = from.MaxUsers;
-        to.AllowMessaging = from.AllowMessaging;
-        to.AllowCustomBranding = from.AllowCustomBranding;
-        to.AllowCustomRoles = from.AllowCustomRoles;
-        to.AllowCustomSenderId = from.AllowCustomSenderId;
-        to.MonthlySmsLimit = from.MonthlySmsLimit;
-        to.SortOrder = from.SortOrder;
-        to.IsActive = true;
-    }
-
     private static async Task SeedPlansAsync(AppDbContext db, ILogger logger, CancellationToken ct)
     {
         var all = await db.Plans.IgnoreQueryFilters().ToListAsync(ct);
         var lineup = Lineup();
 
-        // The old lineup was Starter, Standard and Pro (and, from the very first version, Basic and Premium). It is recognised by
-        // the "standard" plan and moved to Starter, Basic, Premium once: Standard becomes Basic, Pro churches move to Premium.
-        var standard = all.FirstOrDefault(p => p.Code == "standard" && !p.IsDeleted);
-        if (standard is not null)
+        // The middle plan was first called Basic (code "basic", sort order 11) and is now Standard. Rename it once, keeping its
+        // churches, and give Starter its new wording. The old hidden plan from the first version is "legacy-basic", so it is not touched.
+        var renamed = all.FirstOrDefault(p => p.Code == "basic" && !p.IsDeleted && p.SortOrder == 11);
+        if (renamed is not null && !all.Any(p => p.Code == "standard" && !p.IsDeleted))
         {
-            var oldBasic = all.FirstOrDefault(p => p.Code == "basic" && !p.IsDeleted);
-            if (oldBasic is not null)
-            {
-                oldBasic.Code = "legacy-basic";
-                oldBasic.Name = "Basic (old)";
-                oldBasic.IsActive = false;
-                await db.SaveChangesAsync(ct);
-            }
-            standard.Code = "basic";
+            renamed.Code = "standard";
+            if (renamed.Name == "Basic") renamed.Name = "Standard";
+            var starter = all.FirstOrDefault(p => p.Code == "starter" && !p.IsDeleted);
+            if (starter is not null && starter.Description is not null && starter.Description.Contains("first 6 months"))
+                starter.Description = Lineup()[0].Description;
             await db.SaveChangesAsync(ct);
-
-            foreach (var template in lineup)
-            {
-                var plan = all.FirstOrDefault(p => p.Code == template.Code && !p.IsDeleted);
-                if (plan is not null) Apply(plan, template);
-            }
-            var premium = all.FirstOrDefault(p => p.Code == "premium" && !p.IsDeleted);
-            var pro = all.FirstOrDefault(p => p.Code == "pro" && !p.IsDeleted);
-            if (pro is not null)
-            {
-                if (premium is not null)
-                    await db.Tenants.Where(t => t.PlanId == pro.Id).ExecuteUpdateAsync(u => u.SetProperty(t => t.PlanId, premium.Id), ct);
-                pro.Name = "Pro (retired)";
-                pro.IsActive = false;
-            }
-            var trial = all.FirstOrDefault(p => p.Code == SignupRules.TrialPlanCode && !p.IsDeleted);
-            if (trial is not null)
-            {
-                trial.AllowCustomRoles = true;
-                trial.Description = "Everything to try Overseer for a month, with a few free texts.";
-            }
-            await db.SaveChangesAsync(ct);
-            logger.LogInformation("Moved the plans to Starter, Basic and Premium");
+            all = await db.Plans.IgnoreQueryFilters().ToListAsync(ct);
+            logger.LogInformation("Renamed the Basic plan to Standard");
         }
 
         var existing = all.Select(p => p.Code).ToHashSet();

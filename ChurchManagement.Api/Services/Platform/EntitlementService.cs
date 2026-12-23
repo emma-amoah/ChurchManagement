@@ -90,7 +90,7 @@ public class EntitlementService(AppDbContext db, IMemoryCache cache, TimeProvide
     public async Task RequireCustomRolesAsync(CancellationToken ct)
     {
         if (!(await GetAsync(ct)).AllowCustomRoles)
-            throw new PlanLimitException("Making your own roles is part of the Basic and Premium plans. Contact Overseer to upgrade.");
+            throw new PlanLimitException("Making your own roles is part of the Standard and Premium plans. Contact Overseer to upgrade.");
     }
 
     public async Task RequireMessagingAsync(CancellationToken ct)
