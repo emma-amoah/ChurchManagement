@@ -20,6 +20,14 @@ public static class PermissionCheck
     }
 
     public static bool HasAny(ClaimsPrincipal user, IEnumerable<string> permissions) => permissions.Any(p => Has(user, p));
+
+    // All abilities held by the caller, matching Has() for older tokens without a "pv" marker.
+    public static IReadOnlyList<string> AllFor(ClaimsPrincipal user)
+    {
+        if (user.FindFirst("pv") is null)
+            return Roles.All.Where(user.IsInRole).SelectMany(Permissions.DefaultsFor).Distinct(StringComparer.Ordinal).ToList();
+        return user.FindAll("perm").Select(c => c.Value).ToList();
+    }
 }
 
 // [RequirePermission(Permissions.MembersEdit)]: the signed-in person's role must allow it.

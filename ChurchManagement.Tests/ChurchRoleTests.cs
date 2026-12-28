@@ -4,6 +4,7 @@ using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
 using ChurchManagement.Api.Services;
 using ChurchManagement.Api.Services.Tenancy;
+using Microsoft.AspNetCore.Http;
 using Xunit;
 
 namespace ChurchManagement.Tests;
@@ -14,7 +15,7 @@ public class ChurchRoleTests(SqlServerFixture fx) : IClassFixture<SqlServerFixtu
     {
         var tenant = new TenantContext();
         tenant.Use(church);
-        return new ChurchRoleService(fx.Db(church), tenant);
+        return new ChurchRoleService(fx.Db(church), tenant, new HttpContextAccessor());
     }
 
     private async Task SeedBuiltInAsync(Guid church)
