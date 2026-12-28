@@ -63,9 +63,19 @@ public class UserService(
             ? Permissions.Split(await db.ChurchRoles.AsNoTracking().Where(r => r.Id == id).Select(r => r.Permissions).FirstAsync(ct))
             : Permissions.DefaultsFor(chosen.IdentityRole);
 
-        var callerPermissions = caller.FindAll("perm").Select(c => c.Value).ToList();
+        var callerPermissions = PermissionCheck.AllFor(caller);
         if (!RoleGrantRules.CanGrant(caller.IsInRole(Roles.Admin), callerPermissions, chosen.IdentityRole, rolePermissions))
             throw new ForbiddenException("You can only give a role whose abilities you have yourself. Ask an administrator.");
+    }
+
+    // Only an Admin may change an Admin account's role or active state. Skipped when there is no signed-in caller.
+    private void EnsureCanActOnUser(IList<string> targetIdentityRoles)
+    {
+        var caller = http.HttpContext?.User;
+        if (caller?.Identity?.IsAuthenticated != true) return;
+
+        if (!RoleGrantRules.CanActOnUser(caller.IsInRole(Roles.Admin), targetIdentityRoles.Contains(Roles.Admin)))
+            throw new ForbiddenException("Only an administrator can change an administrator's account.");
     }
 
     private async Task<string?> RoleNameAsync(ApplicationUser user, CancellationToken ct) =>
@@ -178,9 +188,10 @@ public class UserService(
         var chosen = await ResolveRoleAsync(role, ct);
         await EnsureCanGrantAsync(chosen, ct);
         var current = await userManager.GetRolesAsync(user);
+        EnsureCanActOnUser(current);
         // A member becoming staff takes up one of the plan's accounts
         if (chosen.Name != Roles.Member && await WasMemberAsync(user, current, ct)) await entitlements.RequireUserRoomAsync(ct);
-        if (current.Contains(Roles.Admin) && chosen.IdentityRole != Roles.Admin && await CountActiveAdminsAsync(ct) <= 1)
+        if (current.Contains(Roles.Admin) && chosen.IdentityRole != Roles.Admin && await CountActiveAdminsAsync(user.TenantId, ct) <= 1)
             throw new ConflictException("The last active administrator cannot be demoted.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -211,8 +222,9 @@ public class UserService(
                    ?? throw new NotFoundException("User not found.");
         EnsureSameChurch(user);
         var roles = await userManager.GetRolesAsync(user);
+        EnsureCanActOnUser(roles);
 
-        if (!isActive && roles.Contains(Roles.Admin) && user.IsActive && await CountActiveAdminsAsync(ct) <= 1)
+        if (!isActive && roles.Contains(Roles.Admin) && user.IsActive && await CountActiveAdminsAsync(user.TenantId, ct) <= 1)
             throw new ConflictException("The last active administrator cannot be deactivated.");
 
         user.IsActive = isActive;
@@ -246,11 +258,12 @@ public class UserService(
         Details = $"Account id: {target.Id}"
     });
 
-    private Task<int> CountActiveAdminsAsync(CancellationToken ct) =>
+    // AspNetUsers is not auto-filtered by AppDbContext, so always scope the count to this church.
+    private Task<int> CountActiveAdminsAsync(Guid? tenantId, CancellationToken ct) =>
         (from u in db.Users
          join ur in db.UserRoles on u.Id equals ur.UserId
          join r in db.Roles on ur.RoleId equals r.Id
-         where r.Name == Roles.Admin && u.IsActive
+         where u.TenantId == tenantId && r.Name == Roles.Admin && u.IsActive
          select u.Id).CountAsync(ct);
 
     private static void Ensure(IdentityResult result)

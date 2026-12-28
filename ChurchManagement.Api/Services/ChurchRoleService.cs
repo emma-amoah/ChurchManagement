@@ -4,6 +4,7 @@ using ChurchManagement.Api.Helpers;
 using ChurchManagement.Api.Models;
 using ChurchManagement.Api.Models.Entities;
 using ChurchManagement.Api.Services.Tenancy;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChurchManagement.Api.Services;
@@ -18,7 +19,7 @@ public interface IChurchRoleService
     Task DeleteAsync(Guid id, CancellationToken ct);
 }
 
-public class ChurchRoleService(AppDbContext db, ITenantContext tenant) : IChurchRoleService
+public class ChurchRoleService(AppDbContext db, ITenantContext tenant, IHttpContextAccessor http) : IChurchRoleService
 {
     private const int MaxRoles = 30;
 
@@ -52,6 +53,7 @@ public class ChurchRoleService(AppDbContext db, ITenantContext tenant) : IChurch
     {
         var name = request.Name.Trim();
         var permissions = ValidPermissions(request.Permissions);
+        EnsureCanManage(false, name, [], Permissions.Split(permissions));
         if (await db.ChurchRoles.CountAsync(ct) >= MaxRoles)
             throw new BadRequestException($"A church can have up to {MaxRoles} roles.");
         await EnsureNameFreeAsync(name, null, ct);
@@ -77,6 +79,7 @@ public class ChurchRoleService(AppDbContext db, ITenantContext tenant) : IChurch
 
         if (role.IsSystem && !string.Equals(name, role.Name, StringComparison.Ordinal))
             throw new BadRequestException($"The {role.Name} role keeps its name, but you can change what it can do.");
+        EnsureCanManage(role.IsSystem, role.Name, Permissions.Split(role.Permissions), Permissions.Split(permissions));
         if (!role.IsSystem) await EnsureNameFreeAsync(name, id, ct);
 
         if (role.IsSystem && role.Name == Roles.Admin)
@@ -101,6 +104,7 @@ public class ChurchRoleService(AppDbContext db, ITenantContext tenant) : IChurch
         var role = await db.ChurchRoles.FirstOrDefaultAsync(r => r.Id == id, ct)
                    ?? throw new NotFoundException("Role not found.");
         if (role.IsSystem) throw new BadRequestException($"The {role.Name} role is built in and cannot be deleted.");
+        EnsureCanManage(false, role.Name, Permissions.Split(role.Permissions), []);
 
         var church = tenant.Require();
         var count = await db.Users.CountAsync(u => u.TenantId == church && u.ChurchRoleId == id, ct);
@@ -109,6 +113,18 @@ public class ChurchRoleService(AppDbContext db, ITenantContext tenant) : IChurch
 
         db.ChurchRoles.Remove(role);
         await db.SaveChangesAsync(ct);
+    }
+
+    // Nobody may create, change, or delete a role stronger than their own, or touch the Admin role.
+    // Skipped when there is no signed-in caller (internal set-up work and direct service tests).
+    private void EnsureCanManage(bool targetIsSystem, string targetName, IReadOnlyList<string> existing, IReadOnlyList<string> next)
+    {
+        var caller = http.HttpContext?.User;
+        if (caller?.Identity?.IsAuthenticated != true) return;
+
+        var callerPermissions = PermissionCheck.AllFor(caller);
+        if (!RoleGrantRules.CanManageRole(caller.IsInRole(Roles.Admin), callerPermissions, targetIsSystem, targetName, existing, next))
+            throw new ForbiddenException("You can only manage roles whose abilities you have yourself. Ask an administrator.");
     }
 
     private async Task EnsureNameFreeAsync(string name, Guid? exceptId, CancellationToken ct)
