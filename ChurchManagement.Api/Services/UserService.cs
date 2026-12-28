@@ -53,6 +53,21 @@ public class UserService(
         throw new BadRequestException("That role does not exist.");
     }
 
+    // Nobody may hand out more than they hold: see RoleGrantRules. Skipped when there is no signed-in caller (internal set-up work).
+    private async Task EnsureCanGrantAsync((Guid? Id, string Name, string IdentityRole) chosen, CancellationToken ct)
+    {
+        var caller = http.HttpContext?.User;
+        if (caller?.Identity?.IsAuthenticated != true) return;
+
+        IReadOnlyList<string> rolePermissions = chosen.Id is { } id
+            ? Permissions.Split(await db.ChurchRoles.AsNoTracking().Where(r => r.Id == id).Select(r => r.Permissions).FirstAsync(ct))
+            : Permissions.DefaultsFor(chosen.IdentityRole);
+
+        var callerPermissions = caller.FindAll("perm").Select(c => c.Value).ToList();
+        if (!RoleGrantRules.CanGrant(caller.IsInRole(Roles.Admin), callerPermissions, chosen.IdentityRole, rolePermissions))
+            throw new ForbiddenException("You can only give a role whose abilities you have yourself. Ask an administrator.");
+    }
+
     private async Task<string?> RoleNameAsync(ApplicationUser user, CancellationToken ct) =>
         user.ChurchRoleId is { } id
             ? await db.ChurchRoles.AsNoTracking().Where(r => r.Id == id).Select(r => r.Name).FirstOrDefaultAsync(ct)
@@ -126,6 +141,7 @@ public class UserService(
             throw new ConflictException("An account with this email already exists.");
 
         var chosen = await ResolveRoleAsync(request.Role, ct);
+        await EnsureCanGrantAsync(chosen, ct);
         // Plain Member accounts are free of the plan's account limit; every other role is a staff account
         if (chosen.Name != Roles.Member) await entitlements.RequireUserRoomAsync(ct);
         var user = new ApplicationUser
@@ -160,6 +176,7 @@ public class UserService(
         EnsureSameChurch(user);
 
         var chosen = await ResolveRoleAsync(role, ct);
+        await EnsureCanGrantAsync(chosen, ct);
         var current = await userManager.GetRolesAsync(user);
         // A member becoming staff takes up one of the plan's accounts
         if (chosen.Name != Roles.Member && await WasMemberAsync(user, current, ct)) await entitlements.RequireUserRoomAsync(ct);
